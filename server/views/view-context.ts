@@ -25,9 +25,13 @@ export interface ViewUser {
   isAdmin: boolean;
 }
 
+/** La largeur de l'écran qui dessine : le calendrier mois devient compact au téléphone. */
+export type ViewScreen = "phone" | "wide";
+
 export interface ViewContext {
   lang: ViewLang;
   platform: ViewPlatform;
+  screen: ViewScreen;
   /** Fuseau IANA du client (« Europe/Paris ») : le jour LOCAL d'une diffusion se calcule ici. */
   timeZone: string;
   /** L'instant de la demande ; injecté pour les tests. */
@@ -45,6 +49,10 @@ export function viewLang(value: unknown, fallback: ViewLang = "fr"): ViewLang {
 
 export function viewPlatform(value: unknown): ViewPlatform {
   return PLATFORMS.includes(value as ViewPlatform) ? (value as ViewPlatform) : "web";
+}
+
+export function viewScreen(value: unknown): ViewScreen {
+  return value === "phone" ? "phone" : "wide";
 }
 
 /** Un fuseau que l'horloge de Node connaît, sinon UTC. */

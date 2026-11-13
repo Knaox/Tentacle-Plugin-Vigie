@@ -8,7 +8,7 @@ import { calendarPage, calendarWindow, mergeScopes, type CalendarParams } from "
 import { readReleasesFilters } from "./calendar-filters";
 
 const ctx = (over: Partial<ViewContext> = {}): ViewContext => ({
-  lang: "fr", platform: "web", timeZone: "Europe/Paris", now: new Date("2026-11-13T10:00:00Z"),
+  lang: "fr", platform: "web", screen: "wide", timeZone: "Europe/Paris", now: new Date("2026-11-13T10:00:00Z"),
   user: { userId: "u1", username: "léa", isAdmin: false }, ...over,
 });
 const t = translator("fr");

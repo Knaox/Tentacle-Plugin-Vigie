@@ -5,7 +5,7 @@ import { translator } from "./text";
 import type { ViewContext } from "./view-context";
 
 const ctx = (over: Partial<ViewContext> = {}): ViewContext => ({
-  lang: "fr", platform: "web", timeZone: "Europe/Paris", now: new Date("2026-08-13T22:30:00Z"),
+  lang: "fr", platform: "web", screen: "wide", timeZone: "Europe/Paris", now: new Date("2026-08-13T22:30:00Z"),
   user: { userId: "u1", username: "u", isAdmin: false }, ...over,
 });
 

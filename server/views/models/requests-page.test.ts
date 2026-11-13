@@ -7,7 +7,7 @@ import type { ViewContext } from "../view-context";
 import { requestsPage, requestsRefresh, type RequestsData, type RequestsParams } from "./requests-page";
 
 const ctx = (over: Partial<ViewContext> = {}): ViewContext => ({
-  lang: "fr", platform: "web", timeZone: "Europe/Paris", now: new Date("2026-11-13T10:00:00Z"),
+  lang: "fr", platform: "web", screen: "wide", timeZone: "Europe/Paris", now: new Date("2026-11-13T10:00:00Z"),
   user: { userId: "u1", username: "léa", isAdmin: false }, ...over,
 });
 

@@ -32,7 +32,7 @@ async function bench(isAdmin = false): Promise<{ app: FastifyInstance; seen: str
 
 test("la vue lit les routes de Vigie avec l'identité de la demande", async () => {
   const { app, seen } = await bench();
-  const res = await app.inject({ url: "/api/plugins/seer/views/requests?lang=fr&platform=mobile&tz=Europe/Paris", headers: { authorization: "Bearer jeton" } });
+  const res = await app.inject({ url: "/api/plugins/seer/views/requests?lang=fr&client=mobile&tz=Europe/Paris", headers: { authorization: "Bearer jeton" } });
   assert.equal(res.statusCode, 200);
   const body = res.json();
   assert.equal(body.view, "requests");
