@@ -9,7 +9,14 @@
  * pour les tests : UserMarks.tsx le branche sur les requêtes.
  */
 
-import type { CoreRating } from "../hooks/useTitleGestures";
+/** Une note de Tentacle (`GET /api/ratings`). */
+export interface CoreRating {
+  mediaType: "movie" | "series" | "episode";
+  tmdbId: number;
+  seasonNumber: number;
+  episodeNumber: number;
+  score: number;
+}
 
 /* Mêmes bits que le serveur (server/user-marks.ts). */
 const LIBRARY = 1;

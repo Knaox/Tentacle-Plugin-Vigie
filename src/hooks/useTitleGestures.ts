@@ -27,13 +27,9 @@ export const PENDING_LIKES_KEY = ["vigie-pending-likes"] as const;
 export const MARKS_KEY = ["vigie-marks"] as const;
 
 /** Une note du compte, telle que Tentacle la rend (`GET /api/ratings`). */
-export interface CoreRating {
-  mediaType: "movie" | "series" | "episode";
-  tmdbId: number;
-  seasonNumber: number;
-  episodeNumber: number;
-  score: number;
-}
+/* Défini avec les marques (module pur, partagé avec le serveur de Vigie). */
+import type { CoreRating } from "../hub/marks-merge";
+export type { CoreRating };
 
 export interface TitleRef {
   id: number;

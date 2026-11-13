@@ -106,7 +106,7 @@ export function requestAction(
       return { kind: "view", id: action, label, style: "plain", presentation: "sheet",
         view: { path: "/discover", params: { media: `${request.mediaType}:${request.tmdbId}` } } };
     case "watch":
-      return { kind: "host", id: action, label, style: "primary", host: { type: "play", title } };
+      return { kind: "host", id: action, label, style: "primary", host: { type: "title", act: "play", title } };
     case "addSeasons":
       return { kind: "view", id: action, label, style: "plain", presentation: "sheet",
         view: { path: "/discover", params: { media: `tv:${request.tmdbId}`, locked: (request.seasons ?? []).join(","), profile: request.profileId ?? "" } } };

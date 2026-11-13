@@ -51,11 +51,13 @@ export interface TitleRef {
   tmdbId: number;
 }
 
+/** Ce que l'hôte sait faire d'un titre TMDB (contrat des vues : `do.kind = "title"`). */
+export type TitleAct = "open" | "play" | "trailer" | "rate" | "watchlist" | "like";
+
 /** Un geste de l'HÔTE, pas une route de Vigie. */
 export type HostAction =
-  | { type: "play"; title: TitleRef }
-  | { type: "openExternal"; url: string }
-  | { type: "trailer"; title: TitleRef };
+  | { type: "title"; act: TitleAct; title: TitleRef }
+  | { type: "openExternal"; url: string };
 
 /** Une vue de Vigie : son chemin et ses paramètres. */
 export interface ViewTarget {
