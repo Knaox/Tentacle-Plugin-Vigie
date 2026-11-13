@@ -18,6 +18,8 @@ export interface SelfFetch {
   get<T>(path: string, query?: Readonly<Record<string, string | undefined>>): Promise<T | null>;
   /** Le code et le corps, pour distinguer un refus (contrôle parental) d'une panne. */
   read?<T>(path: string, query?: Readonly<Record<string, string | undefined>>): Promise<{ status: number; body: T | null }>;
+  /** Une LECTURE servie en POST (`/availability` : un lot de titres dans le corps). */
+  post?<T>(path: string, body: unknown): Promise<T | null>;
 }
 
 /** Les en-têtes qui portent l'identité du compte, et rien d'autre. */
@@ -46,8 +48,17 @@ export function selfFetch(app: FastifyInstance, origin: FastifyRequest): SelfFet
       return { status: 0, body: null };
     }
   };
+  const post = async <T>(path: string, body: unknown): Promise<T | null> => {
+    try {
+      const res = await app.inject({ method: "POST", url: `${app.prefix}${path}`, headers: { ...headers, "content-type": "application/json" }, payload: JSON.stringify(body) });
+      return res.statusCode >= 200 && res.statusCode < 300 ? (res.json() as T) : null;
+    } catch {
+      return null;
+    }
+  };
   return {
     read,
+    post,
     async get<T>(path: string, query?: Readonly<Record<string, string | undefined>>): Promise<T | null> {
       try {
         const res = await app.inject({ method: "GET", url: `${app.prefix}${path}${queryString(query)}`, headers });

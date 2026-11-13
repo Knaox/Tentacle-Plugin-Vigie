@@ -1,0 +1,71 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { SeerrMovieDetail, SeerrTvDetail } from "../../../src/api/types";
+import type { AvailabilityVerdict } from "../../../src/api/types-releases";
+import { emptyTitleContext } from "../sources/title-context";
+import { translator } from "../text";
+import type { ViewContext } from "../view-context";
+import { channelOf, shortDate } from "./channel";
+import { titleBody } from "./title-body";
+import { formatRuntime, titleHeader } from "./title-header";
+
+const t = translator("fr");
+const ctx: ViewContext = { lang: "fr", platform: "web", screen: "wide", timeZone: "Europe/Paris", now: new Date("2026-11-13T10:00:00Z"), user: { userId: "u", username: "u", isAdmin: false } };
+const movie = (over: Partial<SeerrMovieDetail> = {}): SeerrMovieDetail => ({
+  id: 603, title: "Matrix", originalTitle: "The Matrix", overview: "Neo.", releaseDate: "1999-03-31", runtime: 136,
+  voteAverage: 8.2, voteCount: 25000, genres: [{ id: 28, name: "Action" }, { id: 878, name: "SF" }, { id: 1, name: "A" }, { id: 2, name: "B" }],
+  credits: { cast: [{ id: 6384, name: "Keanu Reeves", character: "Neo" }], crew: [{ id: 1, name: "Lana W.", job: "Director" }] },
+  budget: 63_000_000, ...over,
+} as SeerrMovieDetail);
+const verdict = (over: Partial<AvailabilityVerdict> = {}): AvailabilityVerdict => ({
+  mediaType: "movie", tmdbId: 603, channels: [], outlook: "likely", providerIds: [], kind: "released" as never,
+  date: null, theatricalDate: null, digitalDate: null, physicalDate: null, obtainable: true, ...over,
+});
+const header = (over: Partial<Parameters<typeof titleHeader>[0]> = {}) => titleHeader({
+  title: { mediaType: "movie", tmdbId: 603 }, detail: movie(), status: null, verdict: verdict(), profiles: [],
+  maskedAllowed: false, freeSeasons: 0, hasTrailer: true, ...over,
+}, ctx, t);
+
+test("le haut de la fiche : méta, note, trois genres, titre original", () => {
+  const h = header();
+  assert.equal(h.eyebrow, "Film · 1999 · 2h 16min");
+  assert.equal(h.originalName, "The Matrix");
+  assert.deepEqual(h.genres, ["Action", "SF", "A"]);
+  assert.equal(h.rating?.value, "8.2");
+  assert.equal(formatRuntime(60), "1h");
+});
+
+test("un film libre se demande ; rien de sorti : « Demander quand même »", () => {
+  assert.equal(header().request?.submit.label, t("request"));
+  const later = header({ verdict: verdict({ obtainable: false }) });
+  assert.equal(later.request?.submit.label, t("availRequestAnyway"));
+  assert.equal(later.request?.hint, t("availRequestAnywayHint"));
+  assert.equal(header({ status: { state: "requested", percent: null } }).request, null);
+  assert.equal(header({ detail: movie({ mediaInfo: { status: 5 } }) }).actions[0].id, "watch");
+  assert.equal(header({ detail: movie({ mediaInfo: { status: 6 } }) }).closedNote, t("maskedRequestClosed"));
+});
+
+test("le canal : la date sans l'année de l'an en cours, tu quand le titre est là", () => {
+  assert.equal(shortDate("2026-12-16", ctx), "16 déc.");
+  assert.equal(shortDate("2027-01-05", ctx), "5 janv. 2027");
+  const v = verdict({ channels: [{ id: "theatrical", released: false, date: "2026-12-16" } as never] });
+  assert.equal(channelOf(v, ctx, t), t("chTheaterOn", { date: "16 déc." }));
+  assert.equal(header({ verdict: v, status: { state: "available", percent: null } }).channel, null);
+});
+
+test("le corps : synopsis, distribution vers la personne, fiche technique, saga d'au moins deux volets", () => {
+  const body = titleBody({ detail: movie({ collection: { id: 2344, name: "Matrix" } }), mediaType: "movie", verdict: null, episodes: null,
+    locks: new Map(), collection: [{ id: 604, mediaType: "movie", releaseDate: "2003-05-15" }, { id: 603, mediaType: "movie", releaseDate: "1999-03-31", mediaInfo: { status: 5 } }], similar: [] }, emptyTitleContext(), ctx, t);
+  assert.equal(body.cast?.people[0].open.kind, "view");
+  assert.ok(body.facts?.rows.some((r) => r.label === t("detailDirector") && r.value === "Lana W."));
+  assert.deepEqual(body.collection?.cards.map((c) => c.title.tmdbId), [603, 604]);
+  assert.match(body.collection?.subtitle ?? "", /1 sur 2/);
+});
+
+test("les saisons d'une série : Sonarr d'abord quand il suit", () => {
+  const tv = { id: 1, name: "S", overview: "", seasons: [{ id: 1, seasonNumber: 1, episodeCount: 2 }] } as unknown as SeerrTvDetail;
+  const eps = { tracked: true, states: { S1E1: "available", S1E2: "downloading" }, percents: { S1E2: 50 } } as never;
+  const body = titleBody({ detail: tv, mediaType: "tv", verdict: null, episodes: eps, locks: new Map(), collection: [], similar: [] }, emptyTitleContext(), ctx, t);
+  assert.equal(body.seasons?.items[0].state?.state, "downloading");
+  assert.equal(body.seasons?.hint, t("seasonsTrackedHint"));
+});
