@@ -123,5 +123,18 @@
         "en": "Jellyseerr answers, but rejects this API key"
       }
     }
+  },
+  "views": {
+    "contract": 1,
+    "pages": [
+      {
+        "nav": "/discover",
+        "view": "/views/hub"
+      }
+    ],
+    "imageHosts": [
+      "image.tmdb.org"
+    ],
+    "generation": "/sync/state"
   }
 }
