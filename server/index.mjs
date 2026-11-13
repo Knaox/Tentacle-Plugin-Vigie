@@ -17615,12 +17615,21 @@ function titleDocument(h, b, pick, state3) {
       meta: [],
       logos: [],
       progress: null,
+      // Les épisodes de la saison, en feuille (l'accordéon du bundle, chargé au dépliage).
       subject: null,
-      open: null,
       primary: null,
       actions: [],
       controls: [],
-      detail: []
+      detail: [],
+      open: {
+        id: "episodes",
+        label: s.name.slice(0, 40),
+        icon: null,
+        tone: "quiet",
+        confirm: null,
+        disabled: false,
+        do: { kind: "view", path: "/views/season", params: { title: titleKey2(h.title), season: String(s.number) }, as: "sheet" }
+      }
     })) },
     ...pick && !pick.allTaken ? [seasonsForm(pick)] : []
   ], b.seasons.hint));
@@ -17685,6 +17694,12 @@ function lockStatus(status) {
 }
 function numberingMatches(eps, tmdbSeasons) {
   return !eps?.seasons || eps.seasons.length === 0 || eps.seasons.length === tmdbSeasons;
+}
+function episodeStatus(eps, season, episode, airDate, sameNumbering = true) {
+  const key = sameNumbering ? `S${season}E${episode}` : airDate ? eps?.dates?.[airDate] : void 0;
+  const state3 = key ? eps?.states[key] : void 0;
+  if (!key || !state3) return null;
+  return { state: state3, percent: state3 === "downloading" ? eps?.percents[key] ?? null : null };
 }
 function seasonStatus(season, episodeCount, lock, eps, sameNumbering = true) {
   const prefix = `S${season}E`;
@@ -18122,6 +18137,70 @@ async function titleView(app, request, ctx) {
   const state3 = { title: `${title.mediaType}:${title.tmdbId}` };
   if (locked.length > 0) state3.locked = locked.join(",");
   return toWire(titleDocument(model.header, model.body, pick, state3));
+}
+
+// server/views/season-episodes.ts
+function daysBetween2(from, to) {
+  return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 864e5);
+}
+function seasonEpisodesDocument(tmdbId, season, name, episodes, states, airTimes, ctx, t) {
+  const today = todayOf(ctx);
+  const items = episodes.map((ep) => {
+    const at = airTimes[`S${season}E${ep.episodeNumber}`] ?? null;
+    const day = localDayFromUtc(at, ctx.timeZone) ?? ep.airDate ?? null;
+    const time = airTimeOf(at, ctx);
+    const date = day ? time ? t("episodeAirTime", { date: shortDate3(day, ctx), time }) : shortDate3(day, ctx) : t("dateTba");
+    const until = day ? daysBetween2(today, day) : -1;
+    const soon = until < 0 ? null : until === 0 ? t("airsToday") : until === 1 ? t("airsTomorrow") : t("airsInDays", { count: until });
+    const status = stateBadge2(stateBadge(episodeStatus(states ?? void 0, season, ep.episodeNumber, ep.airDate), ctx.platform, t));
+    return {
+      id: `e${ep.episodeNumber}`,
+      title: `${ep.episodeNumber}. ${ep.name || t("episodeFallback", { number: ep.episodeNumber })}`,
+      subtitle: date,
+      image: image(ep.stillPath ? `https://image.tmdb.org/t/p/w300${ep.stillPath}` : null, null),
+      icon: null,
+      badges: [status, soon && !status ? { label: soon, tone: "info" } : null].filter((b) => b !== null),
+      meta: [],
+      logos: [],
+      progress: null,
+      subject: null,
+      open: null,
+      primary: null,
+      actions: [],
+      controls: [],
+      detail: []
+    };
+  });
+  return {
+    contract: VIEW_CONTRACT,
+    title: seasonName(name, season, t),
+    subtitle: t("episodeCount", { count: episodes.length }),
+    state: { title: `tv:${tmdbId}`, season: String(season) },
+    refreshMs: items.some((i) => i.badges.some((b) => b.tone === "info")) ? 2e4 : null,
+    toolbar: [],
+    body: [{
+      kind: "list",
+      total: items.length,
+      items,
+      more: null,
+      select: null,
+      empty: { icon: null, title: t("noEpisodeDates"), text: null, action: null }
+    }]
+  };
+}
+async function seasonView(app, request, ctx) {
+  const query = request.query ?? {};
+  const title = titleParam(query.title);
+  const season = Number(query.season);
+  const t = translator(ctx.lang);
+  if (!title || title.mediaType !== "tv" || !Number.isInteger(season) || season < 0 || season > 200) return toWire(seasonEpisodesDocument(0, 0, void 0, [], null, {}, ctx, t));
+  const fetch2 = selfFetch(app, request);
+  const [detail, states, times] = await Promise.all([
+    fetch2.get(`/seerr/api/v1/tv/${title.tmdbId}/season/${season}`, { language: ctx.lang, _lang: ctx.lang }),
+    fetch2.get("/episodes/states", { tmdbId: String(title.tmdbId) }),
+    fetch2.get("/calendar/airtimes", { tmdbId: String(title.tmdbId) })
+  ]);
+  return toWire(seasonEpisodesDocument(title.tmdbId, season, detail?.name, (detail?.episodes ?? []).slice(0, 200), states, times?.times ?? {}, ctx, t));
 }
 
 // src/components/admin/users/userFilters.ts
@@ -19006,6 +19085,7 @@ function registerViewRoutes(app, db, options) {
   app.get("/views/hub", async (request) => hubView(app, request, await viewContextOf(request, langOf)));
   app.get("/views/hub/more", async (request) => hubMore(app, request, await viewContextOf(request, langOf)));
   app.get("/views/title", async (request) => titleView(app, request, await viewContextOf(request, langOf)));
+  app.get("/views/season", async (request) => seasonView(app, request, await viewContextOf(request, langOf)));
   app.get("/views/seasons", async (request) => seasonsView(app, request, await viewContextOf(request, langOf)));
   app.get("/views/person", async (request) => personView(app, request, await viewContextOf(request, langOf)));
 }

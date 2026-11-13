@@ -78,7 +78,10 @@ export function titleDocument(h: TitleHeaderModel, b: TitleBodyModel, pick: Seas
     { kind: "list", total: b.seasons.items.length, empty: null, more: null, select: null, items: b.seasons.items.map((s) => ({
       id: `season-${s.number}`, title: s.name, subtitle: s.detail, image: null, icon: null,
       badges: [stateBadge(s.state)].filter((x): x is NonNullable<typeof x> => x !== null), meta: [], logos: [], progress: null,
-      subject: null, open: null, primary: null, actions: [], controls: [], detail: [] })) },
+      // Les épisodes de la saison, en feuille (l'accordéon du bundle, chargé au dépliage).
+      subject: null, primary: null, actions: [], controls: [], detail: [],
+      open: { id: "episodes", label: s.name.slice(0, 40), icon: null, tone: "quiet" as const, confirm: null, disabled: false,
+        do: { kind: "view" as const, path: "/views/season", params: { title: titleKey(h.title), season: String(s.number) }, as: "sheet" as const } } })) },
     ...(pick && !pick.allTaken ? [seasonsForm(pick)] : []),
   ], b.seasons.hint));
   if (b.cast) body.push(section(b.cast.title, [{ kind: "grid", layout: "round", row: true, total: null, empty: null, more: null, select: null, seeAll: null,
