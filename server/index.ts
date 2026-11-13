@@ -37,6 +37,7 @@ import { createAutoForget, forgetPolicyOf } from "./live/auto-forget";
 import { liveState } from "./live/live-state";
 import { registerLiveRoutes } from "./live/routes-live";
 import { setContentPolicy, type ContentPolicyBridge } from "./policy/content-gate";
+import { registerViewRoutes } from "./views/routes-views";
 
 const __pluginDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -176,6 +177,8 @@ export default async function seerBackend(
   registerTitleSeasonRoutes(app, db, gwc);
   registerTitleGapRoutes(app, db, gwc);
   registerLiveRoutes(app);
+  // Les vues déclaratives (apps qui dessinent sans bundle) — views/routes-views.ts.
+  registerViewRoutes(app, db);
 
   console.log("[SeerBackend] Routes registered");
 }
