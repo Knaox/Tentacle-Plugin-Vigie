@@ -24,6 +24,7 @@ async function bench(isAdmin = false): Promise<{ app: FastifyInstance; seen: str
     plugin.get("/series/gaps", async () => ({ items: {} }));
     plugin.get("/calendar/personal", async () => ({ from: "", to: "", items: [], partial: false }));
     plugin.get("/profiles", async () => ({ profiles: [] }));
+    plugin.get("/config", async () => ({ navLabels: { fr: "Envies", en: "Wishes" } }));
     const db = { query: async () => [{ value: "en" }] } as unknown as VigieDb;
     registerViewRoutes(plugin, db);
   }, { prefix: "/api/plugins/seer" });
@@ -32,12 +33,15 @@ async function bench(isAdmin = false): Promise<{ app: FastifyInstance; seen: str
 
 test("la vue lit les routes de Vigie avec l'identité de la demande", async () => {
   const { app, seen } = await bench();
-  const res = await app.inject({ url: "/api/plugins/seer/views/requests?lang=fr&client=mobile&tz=Europe/Paris", headers: { authorization: "Bearer jeton" } });
+  const res = await app.inject({ url: "/api/plugins/seer/views/hub?tab=requests&lang=fr&client=mobile&tz=Europe/Paris", headers: { authorization: "Bearer jeton" } });
   assert.equal(res.statusCode, 200);
   const body = res.json();
-  assert.equal(body.view, "requests");
+  assert.equal(body.view, "hub");
+  assert.equal(body.tab, "requests");
+  assert.equal(body.header.title, "Envies");
+  assert.equal(body.header.tabs.find((t: { value: string }) => t.value === "requests").badge, "1");
   assert.equal(body.model.sections[0].rows[0].state.label, "En route");
-  for (const path of ["/requests", "/requests/progress", "/series/gaps", "/calendar/personal", "/profiles"]) {
+  for (const path of ["/requests", "/requests/progress", "/series/gaps", "/calendar/personal", "/profiles", "/config"]) {
     assert.ok(seen.includes(`/api/plugins/seer${path}`), path);
   }
   await app.close();
@@ -45,8 +49,16 @@ test("la vue lit les routes de Vigie avec l'identité de la demande", async () =
 
 test("sans langue demandée : celle du compte", async () => {
   const { app } = await bench();
-  const res = await app.inject({ url: "/api/plugins/seer/views/requests", headers: { authorization: "Bearer jeton" } });
+  const res = await app.inject({ url: "/api/plugins/seer/views/hub?tab=requests", headers: { authorization: "Bearer jeton" } });
   assert.equal(res.json().model.search.placeholder.startsWith("Search"), true);
+  await app.close();
+});
+
+test("dès deux caractères, le hub cherche", async () => {
+  const { app } = await bench();
+  const res = await app.inject({ url: "/api/plugins/seer/views/hub?tab=calendar&q=du&lang=fr", headers: { authorization: "Bearer jeton" } });
+  assert.equal(res.json().tab, "search");
+  assert.equal(res.json().header.tabs.some((t: { selected: boolean }) => t.selected), false);
   await app.close();
 });
 
