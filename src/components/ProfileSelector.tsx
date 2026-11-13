@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useProfiles } from "../hooks/useProfiles";
 import type { SeerProfile, MediaType } from "../api/types";
+import { profilesFor } from "../utils/profiles-for";
 
 interface ProfileSelectorProps {
   mediaType?: MediaType;
@@ -10,16 +11,7 @@ interface ProfileSelectorProps {
   onChange: (profileId: string | null) => void;
 }
 
-/** Les profils de qualité qui valent pour ce titre (film, série, animé). */
-export function profilesFor(all: readonly SeerProfile[], mediaType?: MediaType, isAnime?: boolean): SeerProfile[] {
-  return all.filter((p) => {
-    const target = p.targetMediaType ?? "all";
-    if (!mediaType) return true;
-    if (mediaType === "movie") return target === "all" || target === "movie";
-    if (isAnime) return target === "all" || target === "tv" || target === "anime";
-    return target === "all" || target === "tv";
-  });
-}
+export { profilesFor };
 
 export function ProfileSelector({ mediaType, isAnime, showAll, selectedId, onChange }: ProfileSelectorProps) {
   const { t } = useTranslation("seer");
