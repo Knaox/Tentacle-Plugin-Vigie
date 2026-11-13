@@ -14,6 +14,7 @@ import type { VigieDb } from "../storage/vigie-db";
 import { accountLang } from "../arrival/account-lang";
 import { viewContextOf } from "./context";
 import { hubView } from "./hub-route";
+import { personView } from "./person-route";
 
 export { readCalendarParams, readRequestsParams } from "./read-params";
 
@@ -21,4 +22,5 @@ export function registerViewRoutes(app: FastifyInstance, db: VigieDb): void {
   const langOf = (userId: string) => accountLang(db, userId);
 
   app.get("/views/hub", async (request) => hubView(app, request, await viewContextOf(request, langOf)));
+  app.get("/views/person", async (request) => personView(app, request, await viewContextOf(request, langOf)));
 }

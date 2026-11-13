@@ -15,6 +15,8 @@ import { catalogPage } from "./models/catalog-page";
 import { readCatalogParams } from "./models/catalog-params";
 import { discoverPage } from "./models/discover-page";
 import { requestsPage } from "./models/requests-page";
+import { searchPage } from "./models/search-page";
+import type { VigieSearchResponse } from "../../src/api/types-search";
 import { oneOf, text } from "./params";
 import { readCalendarParams, readRequestsParams } from "./read-params";
 import { loadCalendarData } from "./sources/calendar-source";
@@ -56,9 +58,19 @@ async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubT
       ]);
       return catalogPage(params, { ...page, providers: providers?.results ?? [] }, titles, ctx, t);
     }
-    // La recherche arrive dans l'étape suivante.
-    case "search":
-      return null;
+    case "search": {
+      const page = Number(query.page);
+      const [titles, found] = await Promise.all([
+        loadTitleContext(fetch),
+        // `showBlocked=1` : les masqués viennent toujours, le masquage se fait ici (`masked=hide`).
+        fetch.get<VigieSearchResponse>("/search", {
+          q: text(query.q).trim(), mode: "full", lang: ctx.lang, showBlocked: "1",
+          page: Number.isInteger(page) && page > 1 && page <= 50 ? String(page) : "1",
+          exact: query.exact === "1" ? "1" : undefined,
+        }),
+      ]);
+      return found ? searchPage(found, query.masked === "hide", titles, ctx.platform, t) : null;
+    }
   }
 }
 
