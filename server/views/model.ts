@@ -115,3 +115,40 @@ export interface EmptyModel {
   hint: string | null;
   action: ActionModel | null;
 }
+
+/** Une option d'un filtre ; `imageUrl` : le logo d'une plateforme. */
+export interface FilterOption {
+  value: string;
+  label: string;
+  imageUrl?: string | null;
+  selected: boolean;
+}
+
+/**
+ * Une section d'une feuille de filtres. Chaque section porte le PARAMÈTRE de
+ * la vue qu'elle règle : la vue est redemandée avec la nouvelle valeur.
+ */
+export type FilterSection =
+  | { kind: "single"; param: string; title: string; summary: string | null; options: FilterOption[] }
+  | {
+      kind: "multi";
+      param: string;
+      title: string;
+      summary: string | null;
+      options: FilterOption[];
+      /** Au-delà : un champ de recherche dans la liste (plateformes). */
+      searchAbove: number | null;
+      hint: string | null;
+    }
+  | { kind: "slider"; param: string; title: string; summary: string | null; min: number; max: number; step: number; value: number | null; anyLabel: string }
+  | { kind: "toggle"; param: string; title: string; value: boolean };
+
+export interface FilterSheetModel {
+  title: string;
+  /** Combien de familles de filtres sont actives (le chiffre du bouton « Filtres »). */
+  activeCount: number;
+  sections: FilterSection[];
+  reset: { label: string; params: Readonly<Record<string, string>> };
+  /** « Voir 12 sorties ». */
+  submitLabel: string;
+}
