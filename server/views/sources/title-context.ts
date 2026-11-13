@@ -1,0 +1,67 @@
+/* ------------------------------------------------------------------ */
+/*  Vigie — Ce qu'il faut savoir pour habiller une affiche              */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Portage de `TitleStatesProvider`, `UserMarks` et de la lecture de `/config`
+ * du hub : l'état de chaque titre que le compte a demandé (avancement réel
+ * compris), ses marques, ce qui manque aux séries en partie là, et les deux
+ * réglages qui changent les gestes (saison 0, titres masqués). Lu une fois
+ * par vue, en parallèle ; tout ce qui échoue reste vide.
+ */
+
+import type { LocalRequestsResponse, SeerrSearchResult } from "../../../src/api/types";
+import type { ProgressItem, SeriesGaps } from "../../../src/api/types-releases";
+import { toMarks, type MarkEntry, type TitleMarks } from "../../../src/hub/marks-merge";
+import { mergeStatus, stateFromMedia, stateFromRequest, strongest, type TitleStatus } from "../../../src/utils/title-state";
+import type { SelfFetch } from "./self-fetch";
+
+export interface TitleContext {
+  statusOf(item: Pick<SeerrSearchResult, "id" | "mediaType" | "mediaInfo">): TitleStatus | null;
+  marksOf(key: string): TitleMarks | null;
+  gapsOf(tmdbId: number): SeriesGaps | null;
+  maskedAllowed: boolean;
+  specialSeasons: boolean;
+  isAdmin: boolean;
+}
+
+/** Une table vide : la vue se montre quand même, sans état ni marque. */
+export function emptyTitleContext(): TitleContext {
+  return { statusOf: (item) => stateFromMedia(item.mediaInfo), marksOf: () => null, gapsOf: () => null, maskedAllowed: false, specialSeasons: false, isAdmin: false };
+}
+
+export function buildTitleContext(
+  requests: LocalRequestsResponse | null,
+  progress: readonly ProgressItem[],
+  marks: readonly MarkEntry[],
+  gaps: Readonly<Record<string, SeriesGaps>>,
+  config: { maskedRequests?: boolean; specialSeasons?: boolean; isAdmin?: boolean } | null,
+): TitleContext {
+  const live = new Map(progress.map((p) => [p.id, p]));
+  const mine = new Map<string, TitleStatus | null>();
+  for (const request of requests?.results ?? []) {
+    const key = `${request.mediaType}:${request.tmdbId}`;
+    const status = stateFromRequest(request, live.get(request.id));
+    mine.set(key, strongest(mine.get(key) ?? null, status));
+  }
+  const marksByKey = new Map(marks.map(([type, id, bits, score]) => [`${type}:${id}`, toMarks(bits, score)]));
+  return {
+    statusOf: (item) => mergeStatus(stateFromMedia(item.mediaInfo), mine.get(`${item.mediaType}:${item.id}`)),
+    marksOf: (key) => marksByKey.get(key) ?? null,
+    gapsOf: (tmdbId) => gaps[String(tmdbId)] ?? null,
+    maskedAllowed: config?.maskedRequests === true,
+    specialSeasons: config?.specialSeasons === true,
+    isAdmin: config?.isAdmin === true,
+  };
+}
+
+export async function loadTitleContext(fetch: SelfFetch): Promise<TitleContext> {
+  const [requests, progress, marks, gaps, config] = await Promise.all([
+    fetch.get<LocalRequestsResponse>("/requests", { page: "1", limit: "100" }),
+    fetch.get<{ items: ProgressItem[] }>("/requests/progress"),
+    fetch.get<{ items: MarkEntry[] }>("/marks"),
+    fetch.get<{ items: Record<string, SeriesGaps> }>("/series/gaps"),
+    fetch.get<{ maskedRequests?: boolean; specialSeasons?: boolean; isAdmin?: boolean }>("/config"),
+  ]);
+  return buildTitleContext(requests, progress?.items ?? [], marks?.items ?? [], gaps?.items ?? {}, config);
+}

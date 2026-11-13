@@ -94,7 +94,7 @@ export function requestRow(input: RequestRowInput, ctx: ViewContext, t: Translat
     seasons: download ? seasonProgress(progress?.downloads, request.seasons, progressAt, ctx, t) : [],
     error: request.status === "failed" ? request.lastError : null,
     nextRelease: input.nextRelease
-      ? { label: input.nextRelease.label, view: { path: "/discover", params: { tab: "calendar", date: input.nextRelease.date, scope: "mine" } } }
+      ? { label: input.nextRelease.label, view: { path: "/views/hub", params: { tab: "calendar", date: input.nextRelease.date, scope: "mine" } } }
       : null,
     primary: requestPrimary(request, input.profiles, t),
     menu: requestMenu(request, input.profiles, t),

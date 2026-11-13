@@ -150,7 +150,7 @@ export function requestsPage(params: RequestsParams, data: RequestsData, ctx: Vi
   const noRequests = data.list.length === 0;
   const discover: ActionModel = {
     kind: "view", id: "discover", label: t("discoverButton"), style: "primary", presentation: "push",
-    view: { path: "/discover", params: { tab: "discover" } },
+    view: { path: "/views/hub", params: { tab: "discover" } },
   };
   const empty: EmptyModel | null = noRequests
     ? { title: t(everyone ? "requestsAllEmptyTitle" : "requestsEmptyTitle"), hint: t(everyone ? "requestsAllEmptyHint" : "requestsEmptyHint"), action: discover }

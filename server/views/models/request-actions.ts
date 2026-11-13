@@ -104,12 +104,12 @@ export function requestAction(
   switch (action) {
     case "open":
       return { kind: "view", id: action, label, style: "plain", presentation: "sheet",
-        view: { path: "/discover", params: { media: `${request.mediaType}:${request.tmdbId}` } } };
+        view: { path: "/views/title", params: { title: `${request.mediaType}:${request.tmdbId}` } } };
     case "watch":
       return { kind: "host", id: action, label, style: "primary", host: { type: "title", act: "play", title } };
     case "addSeasons":
       return { kind: "view", id: action, label, style: "plain", presentation: "sheet",
-        view: { path: "/discover", params: { media: `tv:${request.tmdbId}`, locked: (request.seasons ?? []).join(","), profile: request.profileId ?? "" } } };
+        view: { path: "/views/title", params: { title: `tv:${request.tmdbId}`, locked: (request.seasons ?? []).join(","), profile: request.profileId ?? "" } } };
     case "retry":
       return { kind: "call", id: action, label, style: "secondary", method: "POST", path: `${path}/retry`,
         confirm: retryConfirm(request, profiles, t), feedback: { success: t("requestRetried"), error: t("requestRetryError") } };

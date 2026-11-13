@@ -70,7 +70,7 @@ export function calendarEntry(
     moreProviders: Math.max(0, known.length - SHOWN_PROVIDERS),
     open: {
       kind: "view", id: "open", label: item.title, style: "plain", presentation: "sheet",
-      view: { path: "/discover", params: { media: `${item.mediaType}:${item.tmdbId}` } },
+      view: { path: "/views/title", params: { title: `${item.mediaType}:${item.tmdbId}` } },
     },
   };
 }

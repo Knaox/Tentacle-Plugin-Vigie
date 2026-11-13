@@ -64,7 +64,7 @@ export function titleRefOf(item: SeerrSearchResult): TitleRef {
 /** La fiche d'un titre dans le hub, en feuille. */
 export function openTitleSheet(title: TitleRef, label: string, extra: Record<string, string> = {}): ActionModel {
   return { kind: "view", id: "open", label, style: "plain", presentation: "sheet",
-    view: { path: "/discover", params: { media: `${title.mediaType}:${title.tmdbId}`, ...extra } } };
+    view: { path: "/views/title", params: { title: `${title.mediaType}:${title.tmdbId}`, ...extra } } };
 }
 
 /** Demander un film d'un geste : la même route que le hub, les mêmes mots. */

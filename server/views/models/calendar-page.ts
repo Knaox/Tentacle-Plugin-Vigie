@@ -123,7 +123,7 @@ export function calendarPage(params: CalendarParams, data: CalendarData, ctx: Vi
 
   const pastDays = [...byDay.keys()].filter((d) => d < today).length;
   const listDays = [...byDay.keys()].sort().filter((d) => params.showPast || d >= today);
-  const seeAll: ActionModel = { kind: "view", id: "seeAll", label: t("seeAllReleases"), style: "primary", presentation: "push", view: { path: "/discover", params: { tab: "calendar", scope: "all" } } satisfies ViewTarget };
+  const seeAll: ActionModel = { kind: "view", id: "seeAll", label: t("seeAllReleases"), style: "primary", presentation: "push", view: { path: "/views/hub", params: { tab: "calendar", scope: "all" } } satisfies ViewTarget };
   const empty: EmptyModel | null = items.length > 0 ? null
     : params.scope === "mine" && filters.activeCount === 0 ? { title: t("calendarEmptyMine"), hint: t("calendarEmptyMineHint"), action: seeAll }
     : filters.activeCount > 0 ? { title: t("releasesEmptyFiltered"), hint: t("releasesEmptyFilteredHint"), action: null }
