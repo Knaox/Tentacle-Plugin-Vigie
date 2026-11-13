@@ -20,6 +20,8 @@ import type { ActionModel, ChipModel, EmptyModel } from "../model";
 import type { Translate } from "../text";
 import type { ViewContext } from "../view-context";
 import { requestRow, type NextRelease, type RequestRowInput, type RequestRowModel } from "./request-row";
+import { serverQueue, type ServerQueueModel } from "./server-queue";
+import type { QueueEntry } from "../../../src/api/types-releases";
 
 export type RequestsFilter = "all" | RequestGroup | "server";
 export type RequestsType = "all" | "movie" | "tv";
@@ -45,6 +47,8 @@ export interface RequestsData {
   profiles: RequestRowInput["profiles"];
   /** > 0 : des fiches se remplissent encore. */
   metaPending: number;
+  /** La file du serveur (filtre « File du serveur », administrateur). */
+  queue?: { updatedAt: string; items: QueueEntry[]; unreachable: string[] } | null;
 }
 
 export interface RequestsSection {
@@ -63,7 +67,7 @@ export interface RequestsPageModel {
   search: { value: string; placeholder: string };
   sections: RequestsSection[];
   /** La file entière du serveur (filtre « File du serveur », administrateur). */
-  serverQueue: boolean;
+  serverQueue: ServerQueueModel | null;
   /**
    * Les actions groupées : l'hôte joint les identifiants cochés au corps sous
    * `selectionKey`, et remplace `{count}` du libellé par leur nombre.
@@ -171,7 +175,8 @@ export function requestsPage(params: RequestsParams, data: RequestsData, ctx: Vi
     ],
     search: { value: params.query, placeholder: t(everyone ? "searchAllRequestsPlaceholder" : "searchRequestsPlaceholder") },
     sections,
-    serverQueue: isAdmin && params.filter === "server",
+    serverQueue: isAdmin && params.filter === "server" && data.queue
+      ? serverQueue(data.queue.items, data.queue.unreachable, data.queue.updatedAt, ctx, t) : null,
     bulk: {
       selectLabel: t("bulkSelect"),
       cancelLabel: t("bulkCancel"),

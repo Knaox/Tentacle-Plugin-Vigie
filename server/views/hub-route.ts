@@ -43,7 +43,7 @@ async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubT
     }
     case "requests": {
       const params = readRequestsParams(query, ctx.user.isAdmin);
-      return requestsPage(params, await loadRequestsData(fetch, params.scope === "all", ctx), ctx, t);
+      return requestsPage(params, await loadRequestsData(fetch, params.scope === "all", ctx, params.filter === "server"), ctx, t);
     }
     case "calendar": {
       const params = readCalendarParams(query);

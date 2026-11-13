@@ -17,11 +17,13 @@ import { hubView } from "./hub-route";
 import { personView } from "./person-route";
 import { seasonsView } from "./seasons-route";
 import { titleView } from "./title-route";
+import { registerActRoute } from "./act-route";
 
 export { readCalendarParams, readRequestsParams } from "./read-params";
 
 export function registerViewRoutes(app: FastifyInstance, db: VigieDb): void {
   const langOf = (userId: string) => accountLang(db, userId);
+  registerActRoute(app, db);
 
   app.get("/views/hub", async (request) => hubView(app, request, await viewContextOf(request, langOf)));
   app.get("/views/title", async (request) => titleView(app, request, await viewContextOf(request, langOf)));
