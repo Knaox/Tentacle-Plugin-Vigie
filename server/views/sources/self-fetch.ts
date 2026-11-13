@@ -16,6 +16,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 export interface SelfFetch {
   /** `null` : la route a refusé ou échoué — la vue montre ce qu'elle a. */
   get<T>(path: string, query?: Readonly<Record<string, string | undefined>>): Promise<T | null>;
+  /** Le code et le corps, pour distinguer un refus (contrôle parental) d'une panne. */
+  read?<T>(path: string, query?: Readonly<Record<string, string | undefined>>): Promise<{ status: number; body: T | null }>;
 }
 
 /** Les en-têtes qui portent l'identité du compte, et rien d'autre. */
@@ -34,7 +36,18 @@ export function selfFetch(app: FastifyInstance, origin: FastifyRequest): SelfFet
     const value = origin.headers[name];
     if (typeof value === "string") headers[name] = value;
   }
+  const read = async <T>(path: string, query?: Readonly<Record<string, string | undefined>>): Promise<{ status: number; body: T | null }> => {
+    try {
+      const res = await app.inject({ method: "GET", url: `${app.prefix}${path}${queryString(query)}`, headers });
+      let body: T | null = null;
+      try { body = res.json() as T; } catch { body = null; }
+      return { status: res.statusCode, body };
+    } catch {
+      return { status: 0, body: null };
+    }
+  };
   return {
+    read,
     async get<T>(path: string, query?: Readonly<Record<string, string | undefined>>): Promise<T | null> {
       try {
         const res = await app.inject({ method: "GET", url: `${app.prefix}${path}${queryString(query)}`, headers });
