@@ -23,6 +23,7 @@ import { CTA_PRIMARY, CTA_SECONDARY } from "../styles/cta";
 import { CalendarIcon, CheckIcon, DotsIcon, PlayIcon, RetryIcon } from "../components/ui/icons";
 import { RequestProgressBar } from "../components/RequestProgressBar";
 import { StateBadge } from "../components/ui/StateBadge";
+import { PAGE_FORMAT } from "./pageFormat";
 import { PHRASE_TONE, requestView } from "./requestPhrase";
 import type { RequestAction } from "./RequestActionsSheet";
 
@@ -48,7 +49,7 @@ interface Props {
 export const RequestRow = memo(function RequestRow(props: Props) {
   const { request, progress, receivedAt, nextRelease, onAction, onMenu, onNextRelease, selectable, selected, onToggleSelect, requester, highlighted } = props;
   const { t } = useTranslation("seer");
-  const { status, detail } = requestView(request, progress);
+  const { status, detail } = requestView(request, progress, PAGE_FORMAT);
   const gaps = useTitleGaps({ id: request.tmdbId, mediaType: request.mediaType });
   // En partie là : ce qui manque parmi les saisons DEMANDÉES, pas celles de toute la série.
   const gap = !detail && status?.state === "partial" ? gapText(restrictGaps(gaps, request.seasons), t, "long") : null;

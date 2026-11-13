@@ -31,7 +31,7 @@ test("une demande bloquée dit sa cause ; une cause inconnue (serveur plus réce
   const request = { status: "downloading", retryCount: 0, maxRetries: 10, completedAt: null } as unknown as LocalRequest;
   const download = { percent: 100, size: 1, sizeLeft: 0, etaSeconds: null, estimatedCompletionAt: null, status: "warning",
     validating: false, stalled: true, stalledCount: 1, blockedCause: "diskSpace", title: null, seasonNumber: null, episodeNumber: null };
-  const view = requestView(request, { download } as never);
+  const view = requestView(request, { download } as never, { eta: () => "", day: () => null });
   assert.equal(view.status?.state, "stalled");
   assert.equal(view.detail?.key, "seer:dtBlocked_diskSpace");
 });

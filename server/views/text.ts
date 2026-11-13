@@ -21,7 +21,7 @@ const DICTIONARIES: Readonly<Record<ViewLang, Dictionary>> = {
   en: en as Dictionary,
 };
 
-export type TextVars = Readonly<Record<string, string | number>>;
+export type TextVars = Readonly<Record<string, unknown>>;
 
 /** Le traducteur d'une vue : la langue est fixée une fois pour toutes. */
 export type Translate = (key: string, vars?: TextVars) => string;

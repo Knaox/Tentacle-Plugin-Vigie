@@ -15,6 +15,7 @@ import { GapLine } from "../components/ui/GapLine";
 import { statusText } from "../utils/state-labels";
 import { useInterpolatedProgress } from "../hooks/useDownloadProgress";
 import { StateBadge } from "../components/ui/StateBadge";
+import { PAGE_FORMAT } from "./pageFormat";
 import { PHRASE_TONE, requestView } from "./requestPhrase";
 
 /**
@@ -30,7 +31,7 @@ export const RequestTile = memo(function RequestTile({ request, progress, receiv
   onOpen: (request: LocalRequest) => void;
 }) {
   const { t } = useTranslation("seer");
-  const { status, detail } = requestView(request, progress);
+  const { status, detail } = requestView(request, progress, PAGE_FORMAT);
   const live = useInterpolatedProgress(progress?.download, receivedAt);
   // L'avancement interpolé, pas seulement le dernier mesuré : le filet glisse.
   const shown = status && status.state === "downloading" && live.percent !== null ? { ...status, percent: live.percent } : status;

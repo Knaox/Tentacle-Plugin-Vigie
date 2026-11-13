@@ -18,7 +18,6 @@
 import type { LocalRequest } from "../api/types";
 import type { ProgressItem } from "../api/types-releases";
 import { stateFromRequest, type TitleStatus } from "../utils/title-state";
-import { formatEta } from "../utils/format-bytes";
 import causes from "../i18n/fr/causes";
 
 export type PhraseTone = "brand" | "info" | "success" | "warning" | "error" | "muted";
@@ -47,8 +46,9 @@ export function blockedPhrase(cause: string | undefined): RequestPhrase {
 }
 
 /**
- * Les deux formats qu'une phrase emploie. Le bundle prend ceux de la page ; le
- * serveur de Vigie (vues déclaratives) passe la langue et le fuseau du client.
+ * Les deux formats qu'une phrase emploie. Le bundle passe ceux de la page
+ * (`pageFormat.ts`) ; le serveur de Vigie (vues déclaratives), la langue et le
+ * fuseau du client.
  */
 export interface PhraseFormat {
   eta: (seconds: number | null | undefined) => string;
@@ -56,15 +56,7 @@ export interface PhraseFormat {
   day: (iso: string) => string | null;
 }
 
-const PAGE_FORMAT: PhraseFormat = {
-  eta: (seconds) => formatEta(seconds),
-  day: (iso) => {
-    const when = Date.parse(iso);
-    return Number.isFinite(when) ? new Date(when).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : null;
-  },
-};
-
-export function requestView(request: LocalRequest, progress?: ProgressItem, format: PhraseFormat = PAGE_FORMAT): RequestView {
+export function requestView(request: LocalRequest, progress: ProgressItem | undefined, format: PhraseFormat): RequestView {
   const status = stateFromRequest(request, progress);
   const download = progress?.download;
   const muted = (key: string, params?: Record<string, unknown>): RequestPhrase => ({ key, tone: "muted", params });

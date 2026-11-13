@@ -35,10 +35,4 @@ export const KIND_I18N: Record<CalendarKind, string> = {
   premiere: "seer:releasesKindPremiere",
 };
 
-/** « S2E5 » — vide pour un film. */
-export function episodeLabel(season: number | null, episode: number | null): string {
-  if (season == null && episode == null) return "";
-  if (season != null && episode != null) return `S${season}E${episode}`;
-  if (season != null) return `S${season}`;
-  return `E${episode}`;
-}
+export { episodeLabel } from "./episode-label";
