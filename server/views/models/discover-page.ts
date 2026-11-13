@@ -119,11 +119,11 @@ export function discoverPage(data: DiscoverData, titles: TitleContext, platform:
     data.week ? { kind: "week", strip: data.week } : null,
     rail("trending"), rail("movies"), rail("series"),
     withLogo.length > 0 ? { kind: "platforms", title: t("byPlatform"), subtitle: t("byPlatformHint"), tiles: withLogo.map((p) => ({
-      label: p.name, logoUrl: tmdbImage(p.logoPath, "w154"), open: catalogAction(`provider:${p.id}`, p.name, { preset: `provider:movies:${p.id}` }),
+      label: p.name, logoUrl: tmdbImage(p.logoPath, "w154"), open: catalogAction(`provider-${p.id}`, p.name, { preset: `provider:movies:${p.id}` }),
     })) } : null,
     rail("upcoming"), rail("anime"), rail("top"),
     { kind: "genres", title: t("byGenre"), tiles: MOVIE_GENRES.filter((g) => g.id !== 10770).map((g, i) => ({
-      label: t(g.key), tone: i % TONES, open: catalogAction(`genre:${g.id}`, t(g.key), { preset: `genre:movie:${g.id}` }),
+      label: t(g.key), tone: i % TONES, open: catalogAction(`genre-${g.id}`, t(g.key), { preset: `genre:movie:${g.id}` }),
     })) },
     { kind: "browseAll", action: { ...catalogAction("browseAll", t("browseEverything"), {}), style: "secondary" } },
   ];

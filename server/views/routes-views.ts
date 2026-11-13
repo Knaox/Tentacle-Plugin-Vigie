@@ -13,7 +13,7 @@ import type { FastifyInstance } from "fastify";
 import type { VigieDb } from "../storage/vigie-db";
 import { accountLang } from "../arrival/account-lang";
 import { viewContextOf } from "./context";
-import { hubView } from "./hub-route";
+import { hubMore, hubView } from "./hub-route";
 import { personView } from "./person-route";
 import { seasonsView } from "./seasons-route";
 import { titleView } from "./title-route";
@@ -26,6 +26,7 @@ export function registerViewRoutes(app: FastifyInstance, db: VigieDb): void {
   registerActRoute(app, db);
 
   app.get("/views/hub", async (request) => hubView(app, request, await viewContextOf(request, langOf)));
+  app.get("/views/hub/more", async (request) => hubMore(app, request, await viewContextOf(request, langOf)));
   app.get("/views/title", async (request) => titleView(app, request, await viewContextOf(request, langOf)));
   app.get("/views/seasons", async (request) => seasonsView(app, request, await viewContextOf(request, langOf)));
   app.get("/views/person", async (request) => personView(app, request, await viewContextOf(request, langOf)));

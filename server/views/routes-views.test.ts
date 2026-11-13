@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { VigieDb } from "../storage/vigie-db";
 import { readRequestsParams, registerViewRoutes } from "./routes-views";
+import { readViewDocument } from "./contract/viewDocument";
+import { IMAGE_HOSTS } from "./schema/build";
 
 /* Un serveur Fastify réel, Vigie monté sous son préfixe, ses routes de lecture
  * remplacées par des réponses fixes : la vue les lit par `inject`, avec
@@ -33,7 +35,7 @@ async function bench(isAdmin = false): Promise<{ app: FastifyInstance; seen: str
 
 test("la vue lit les routes de Vigie avec l'identité de la demande", async () => {
   const { app, seen } = await bench();
-  const res = await app.inject({ url: "/api/plugins/seer/views/hub?tab=requests&lang=fr&client=mobile&tz=Europe/Paris", headers: { authorization: "Bearer jeton" } });
+  const res = await app.inject({ url: "/api/plugins/seer/views/hub?tab=requests&lang=fr&client=mobile&tz=Europe/Paris&format=model", headers: { authorization: "Bearer jeton" } });
   assert.equal(res.statusCode, 200);
   const body = res.json();
   assert.equal(body.view, "hub");
@@ -49,16 +51,27 @@ test("la vue lit les routes de Vigie avec l'identité de la demande", async () =
 
 test("sans langue demandée : celle du compte", async () => {
   const { app } = await bench();
-  const res = await app.inject({ url: "/api/plugins/seer/views/hub?tab=requests", headers: { authorization: "Bearer jeton" } });
+  const res = await app.inject({ url: "/api/plugins/seer/views/hub?tab=requests&format=model", headers: { authorization: "Bearer jeton" } });
   assert.equal(res.json().model.search.placeholder.startsWith("Search"), true);
   await app.close();
 });
 
 test("dès deux caractères, le hub cherche", async () => {
   const { app } = await bench();
-  const res = await app.inject({ url: "/api/plugins/seer/views/hub?tab=calendar&q=du&lang=fr", headers: { authorization: "Bearer jeton" } });
+  const res = await app.inject({ url: "/api/plugins/seer/views/hub?tab=calendar&q=du&lang=fr&format=model", headers: { authorization: "Bearer jeton" } });
   assert.equal(res.json().tab, "search");
   assert.equal(res.json().header.tabs.some((t: { selected: boolean }) => t.selected), false);
+  await app.close();
+});
+
+test("sans `format`, le document du contrat, relu tel quel par l'app", async () => {
+  const { app } = await bench();
+  const res = await app.inject({ url: "/api/plugins/seer/views/hub?tab=requests&lang=fr&client=web&tz=Europe/Paris&filter=all", headers: { authorization: "Bearer jeton" } });
+  const doc = readViewDocument(res.json(), { pluginId: "seer", imageHosts: IMAGE_HOSTS });
+  assert.ok(doc);
+  assert.equal(doc.title, "Envies");
+  assert.deepEqual(doc.state, { tab: "requests", filter: "all" });
+  assert.equal(doc.body[0].kind, "tabs");
   await app.close();
 });
 

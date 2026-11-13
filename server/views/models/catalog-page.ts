@@ -91,7 +91,7 @@ export function catalogPage(params: CatalogParams, data: CatalogData, titles: Ti
     filters: catalogFilterSheet(type, filters, data.providers, data.total, ctx.lang, t),
     filtersOpen: params.filtersOpen,
     pills,
-    clearAll: pills.length > 0 ? { label: t("clearAllFilters"), params: { genres: "", providers: "", yfrom: "", yto: "", rating: "", olang: "", tvstatus: "" } } : null,
+    clearAll: pills.length > 0 ? { label: t("clearAllFilters"), params: { genres: "", providers: "", years: "", yfrom: "", yto: "", rating: "", olang: "", tvstatus: "" } } : null,
     cards: data.items.filter((i) => i.mediaType === "movie" || i.mediaType === "tv" || i.mediaType === undefined).map((raw) => {
       // Une page de découverte ne dit pas toujours le type de ses titres : celui de la source.
       const item = raw.mediaType ? raw : { ...raw, mediaType: type === "movies" ? "movie" as const : "tv" as const };

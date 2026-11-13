@@ -32,7 +32,6 @@ const isMovies = (type: BrowseType) => type === "movies" || type === "all";
 export function catalogFilterSheet(type: BrowseType, f: DiscoverFilters, providers: readonly Provider[], total: number | null, lang: string, t: Translate): FilterSheetModel {
   const sort = `${f.sortBy}.${f.sortOrder}`;
   const genres = isMovies(type) ? MOVIE_GENRES : TV_GENRES;
-  const years = Array.from({ length: new Date().getUTCFullYear() + 2 - 1950 }, (_, i) => String(new Date().getUTCFullYear() + 1 - i));
   const sections: FilterSheetModel["sections"] = [
     { kind: "single", param: "sort", title: t("filterSort"), summary: null,
       options: CATALOG_SORTS.map((s) => ({ value: s.id, label: t(s.key), selected: s.id === sort })) },
@@ -42,10 +41,9 @@ export function catalogFilterSheet(type: BrowseType, f: DiscoverFilters, provide
     { kind: "multi", param: "providers", title: t("filterPlatforms"), searchAbove: 14, hint: null,
       summary: f.watchProviders.length > 0 ? String(f.watchProviders.length) : null,
       options: providers.map((p) => ({ value: String(p.id), label: p.name, imageUrl: tmdbImage(p.logoPath, "w92"), selected: f.watchProviders.includes(p.id) })) },
-    { kind: "single", param: "yfrom", title: `${t("filterYear")} · ${t("filterYearFrom")}`, summary: f.yearFrom != null ? String(f.yearFrom) : null,
-      options: [{ value: "", label: "—", selected: f.yearFrom == null }, ...years.map((y) => ({ value: y, label: y, selected: String(f.yearFrom) === y }))] },
-    { kind: "single", param: "yto", title: `${t("filterYear")} · ${t("filterYearTo")}`, summary: f.yearTo != null ? String(f.yearTo) : null,
-      options: [{ value: "", label: "—", selected: f.yearTo == null }, ...years.map((y) => ({ value: y, label: y, selected: String(f.yearTo) === y }))] },
+    { kind: "range", param: "years", title: t("filterYear"), min: 1900, max: new Date().getUTCFullYear() + 2, step: 1,
+      value: f.yearFrom != null || f.yearTo != null ? [f.yearFrom ?? 1900, f.yearTo ?? new Date().getUTCFullYear() + 2] : null,
+      summary: f.yearFrom != null || f.yearTo != null ? `${f.yearFrom ?? "…"} – ${f.yearTo ?? "…"}` : null },
     { kind: "slider", param: "rating", title: t("filterRating"), min: 0, max: 10, step: 0.5, value: f.ratingMin,
       anyLabel: t("filterRatingAny"), summary: f.ratingMin != null ? `★ ${f.ratingMin.toFixed(1)}+` : null },
     { kind: "single", param: "olang", title: t("filterLanguage"), summary: null, options: [
@@ -64,7 +62,7 @@ export function catalogFilterSheet(type: BrowseType, f: DiscoverFilters, provide
     title: t("filtersAdvanced"),
     activeCount: activeFilterCount(f),
     sections,
-    reset: { label: t("resetFilters"), params: { genres: "", providers: "", yfrom: "", yto: "", rating: "", olang: "", tvstatus: "" } },
+    reset: { label: t("resetFilters"), params: { genres: "", providers: "", years: "", yfrom: "", yto: "", rating: "", olang: "", tvstatus: "" } },
     submitLabel: t("filterShowResults", { count: n, n: new Intl.NumberFormat(lang).format(n) }),
   };
 }
@@ -86,7 +84,7 @@ export function catalogPills(type: BrowseType, f: DiscoverFilters, providers: re
   for (const id of f.watchProviders) {
     pills.push({ label: providers.find((p) => p.id === id)?.name ?? `#${id}`, remove: { providers: without(f.watchProviders, id) } });
   }
-  if (f.yearFrom != null || f.yearTo != null) pills.push({ label: `${f.yearFrom ?? "…"} – ${f.yearTo ?? "…"}`, remove: { yfrom: "", yto: "" } });
+  if (f.yearFrom != null || f.yearTo != null) pills.push({ label: `${f.yearFrom ?? "…"} – ${f.yearTo ?? "…"}`, remove: { years: "", yfrom: "", yto: "" } });
   if (f.ratingMin != null) pills.push({ label: `★ ${f.ratingMin.toFixed(1)}+`, remove: { rating: "" } });
   if (f.originalLanguage) {
     const lang = LANGUAGES.find((l) => l.code === f.originalLanguage);

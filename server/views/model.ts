@@ -143,7 +143,9 @@ export type FilterSection =
       hint: string | null;
     }
   | { kind: "slider"; param: string; title: string; summary: string | null; min: number; max: number; step: number; value: number | null; anyLabel: string }
-  | { kind: "toggle"; param: string; title: string; value: boolean };
+  | { kind: "toggle"; param: string; title: string; value: boolean }
+  /** Une plage (années) : la valeur de l'état s'écrit « bas,haut ». */
+  | { kind: "range"; param: string; title: string; summary: string | null; min: number; max: number; step: number; value: [number, number] | null };
 
 export interface FilterSheetModel {
   title: string;

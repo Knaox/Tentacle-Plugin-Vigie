@@ -32,3 +32,8 @@ function serve(value: unknown): unknown {
 export function toWire(doc: ViewDocument): unknown {
   return serve(doc);
 }
+
+/** Une page suivante (`ViewMorePage`), dans sa forme servie. */
+export function serveMore<T>(items: readonly T[], more: { path: string; params: Record<string, string> } | null): unknown {
+  return serve({ items, more });
+}

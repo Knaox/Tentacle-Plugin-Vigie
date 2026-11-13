@@ -86,8 +86,10 @@ export function readCatalogParams(query: Record<string, unknown>): CatalogParams
   const genres = ids(query.genres) ?? mapGenres(start.genres, preset.mediaType, type);
   const sort = typeof query.sort === "string" ? query.sort.split(".") : [];
   const rating = Number(query.rating);
-  const yFrom = year(query.yfrom);
-  const yTo = year(query.yto);
+  // Une plage du contrat s'écrit « bas,haut » (`years`) ; `yfrom` / `yto` restent lus.
+  const range = typeof query.years === "string" && query.years.includes(",") ? query.years.split(",") : null;
+  const yFrom = year(range ? range[0] : query.yfrom);
+  const yTo = year(range ? range[1] : query.yto);
   const page = Number(query.page);
   const filters: DiscoverFilters = {
     ...start,

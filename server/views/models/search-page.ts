@@ -94,9 +94,9 @@ export function searchPage(raw: VigieSearchResponse, hideMasked: boolean, titles
     top,
     facets: data.facets.length > 0 ? { label: t("browseBy"), items: data.facets.map((f) => f.kind === "genre"
       ? { label: `${f.label} · ${t(f.mediaType === "movie" ? "filterMovies" : "filterSeries")}`, logoUrl: null,
-          open: catalogAction(`genre:${f.id}`, f.label, { preset: `genre:${f.mediaType}:${f.id}`, from: "discover" }) }
+          open: catalogAction(`genre-${f.id}`, f.label, { preset: `genre:${f.mediaType}:${f.id}`, from: "discover" }) }
       : { label: f.logoPath ? f.label : `${f.label} · ${t("platform")}`, logoUrl: tmdbImage(f.logoPath, "w92"),
-          open: catalogAction(`provider:${f.id}`, f.label, { preset: `provider:movies:${f.id}`, from: "discover" }) }) } : null,
+          open: catalogAction(`provider-${f.id}`, f.label, { preset: `provider:movies:${f.id}`, from: "discover" }) }) } : null,
     people: data.people.length > 0 ? { title: t("resultsPeople"), items: data.people.map((p) => personChip(p, t)) } : null,
     movies: data.movies.length > 0 ? { title: t("resultsMovies"), cards: data.movies.map(card(true)) } : null,
     // Les séries de la recherche n'ont pas le « + » rapide (le bundle non plus).

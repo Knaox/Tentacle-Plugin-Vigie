@@ -30,24 +30,45 @@ import { selfFetch } from "./sources/self-fetch";
 import { loadTitleContext } from "./sources/title-context";
 import { translator } from "./text";
 import type { ViewContext } from "./view-context";
+import { VIEW_RESERVED_PARAMS } from "./contract/viewContract";
+import type { ViewNode } from "./contract/viewContractNodes";
+import { todayOf } from "./format";
+import { calendarNodes } from "./schema/calendar-doc";
+import { catalogNodes, searchNodes } from "./schema/catalog-doc";
+import { discoverNodes } from "./schema/discover-doc";
+import { hubDocument } from "./schema/hub-doc";
+import { requestsNodes } from "./schema/requests-doc";
+import { serveMore, toWire } from "./schema/wire";
 
 type Query = Record<string, unknown>;
 
-async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubTab | "search", query: Query, ctx: ViewContext): Promise<unknown> {
+interface TabResult {
+  /** Le modèle neutre (`?format=model` : débogage, tests). */
+  model: unknown;
+  nodes: ViewNode[];
+  refreshMs: number | null;
+}
+
+const none = (model: unknown): TabResult => ({ model, nodes: [], refreshMs: null });
+
+async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubTab | "search", query: Query, ctx: ViewContext): Promise<TabResult> {
   const fetch = selfFetch(app, request);
   const t = translator(ctx.lang);
   switch (tab) {
     case "discover": {
       const titles = await loadTitleContext(fetch);
-      return discoverPage(await loadDiscoverData(fetch, titles, ctx, t), titles, ctx.platform, t);
+      const model = discoverPage(await loadDiscoverData(fetch, titles, ctx, t), titles, ctx.platform, t);
+      return { model, nodes: discoverNodes(model), refreshMs: 60_000 };
     }
     case "requests": {
       const params = readRequestsParams(query, ctx.user.isAdmin);
-      return requestsPage(params, await loadRequestsData(fetch, params.scope === "all", ctx, params.filter === "server"), ctx, t);
+      const model = requestsPage(params, await loadRequestsData(fetch, params.scope === "all", ctx, params.filter === "server"), ctx, t);
+      return { model, nodes: requestsNodes(model, t), refreshMs: model.refreshAfterMs };
     }
     case "calendar": {
       const params = readCalendarParams(query);
-      return calendarPage(params, await loadCalendarData(fetch, params, ctx), ctx, t);
+      const model = calendarPage(params, await loadCalendarData(fetch, params, ctx), ctx, t);
+      return { model, nodes: calendarNodes(model, params.anchor ?? todayOf(ctx)), refreshMs: model.refreshAfterMs };
     }
     case "catalog": {
       const params = readCatalogParams(query);
@@ -56,7 +77,8 @@ async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubT
         loadCatalogPage(fetch, params, ctx),
         fetch.get<{ results: Provider[] }>("/calendar/providers", { region: regionForLanguage(ctx.lang, "FR") }),
       ]);
-      return catalogPage(params, { ...page, providers: providers?.results ?? [] }, titles, ctx, t);
+      const model = catalogPage(params, { ...page, providers: providers?.results ?? [] }, titles, ctx, t);
+      return { model, nodes: catalogNodes(model), refreshMs: null };
     }
     case "search": {
       const page = Number(query.page);
@@ -69,9 +91,21 @@ async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubT
           exact: query.exact === "1" ? "1" : undefined,
         }),
       ]);
-      return found ? searchPage(found, query.masked === "hide", titles, ctx.platform, t) : null;
+      if (!found) return none(null);
+      const model = searchPage(found, query.masked === "hide", titles, ctx.platform, t);
+      return { model, nodes: searchNodes(model), refreshMs: null };
     }
   }
+}
+
+/** L'état de la vue, tel que lu : l'app le repose à chaque relecture (clés réservées et vides retirées). */
+function viewState(query: Query): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(query)) {
+    if (typeof value !== "string" || value === "" || (VIEW_RESERVED_PARAMS as readonly string[]).includes(key) || key === "format") continue;
+    out[key] = value.slice(0, 200);
+  }
+  return out;
 }
 
 export async function hubView(app: FastifyInstance, request: FastifyRequest, ctx: ViewContext) {
@@ -79,14 +113,19 @@ export async function hubView(app: FastifyInstance, request: FastifyRequest, ctx
   const q = text(query.q).trim();
   const tab = oneOf(query.tab, HUB_TABS, "discover");
   const shown = q.length >= MIN_SEARCH ? "search" as const : tab;
-  const [header, model] = await Promise.all([
+  const [header, result] = await Promise.all([
     loadHubHeader(selfFetch(app, request), ctx),
     tabModel(app, request, shown, query, ctx),
   ]);
-  return {
-    view: "hub",
-    tab: shown,
-    header: hubHeader(tab, q, header.counts, header.navLabels, ctx.lang, translator(ctx.lang)),
-    model,
-  };
+  const head = hubHeader(tab, q, header.counts, header.navLabels, ctx.lang, translator(ctx.lang));
+  if (query.format === "model") return { view: "hub", tab: shown, header: head, model: result.model };
+  return toWire(hubDocument(head, shown, viewState(query), result.nodes, result.refreshMs));
+}
+
+/** La page suivante du Catalogue : `GET /views/hub/more?…&page=n` → `{ items, more }`. */
+export async function hubMore(app: FastifyInstance, request: FastifyRequest, ctx: ViewContext) {
+  const query = (request.query ?? {}) as Query;
+  const result = await tabModel(app, request, "catalog", query, ctx);
+  const grid = result.nodes.find((n): n is Extract<ViewNode, { kind: "grid" }> => n.kind === "grid");
+  return serveMore(grid?.items ?? [], grid?.more ?? null);
 }
