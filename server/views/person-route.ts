@@ -9,6 +9,8 @@ import { oneOf } from "./params";
 import { selfFetch } from "./sources/self-fetch";
 import { loadTitleContext } from "./sources/title-context";
 import { translator } from "./text";
+import { personDocument } from "./schema/sheets-doc";
+import { toWire } from "./schema/wire";
 import type { ViewContext } from "./view-context";
 
 export async function personView(app: FastifyInstance, request: FastifyRequest, ctx: ViewContext) {
@@ -24,5 +26,7 @@ export async function personView(app: FastifyInstance, request: FastifyRequest, 
     fetch.get<PersonCredits>(`/seerr/api/v1/person/${id}/combined_credits`, lang),
   ]);
   const filter = oneOf(query.type, ["all", "movie", "tv"] as const, "all");
-  return { view: "person", model: personPage(detail, credits, filter, titles, ctx.platform, translator(ctx.lang)) };
+  const model = personPage(detail, credits, filter, titles, ctx.platform, translator(ctx.lang));
+  if (query.format === "model" || !model) return { view: "person", model };
+  return toWire(personDocument(model, { id: String(id), ...(filter !== "all" ? { type: filter } : {}) }));
 }

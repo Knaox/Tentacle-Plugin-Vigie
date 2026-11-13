@@ -10,7 +10,7 @@ import type { ViewContext } from "../view-context";
 import { IMAGE_HOSTS } from "./build";
 import { hubDocument } from "./hub-doc";
 import { requestsNodes } from "./requests-doc";
-import { readBack } from "./testing";
+import { plainSpaces, readBack } from "./testing";
 
 const t = translator("fr");
 const ctx: ViewContext = { lang: "fr", platform: "web", screen: "wide", timeZone: "Europe/Paris", now: new Date("2026-11-13T10:00:00Z"), user: { userId: "u1", username: "léa", isAdmin: true } };
@@ -30,7 +30,7 @@ test("Mes demandes, relue par le contrat : rien n'en est retiré", () => {
   const page = requestsPage({ scope: "mine", filter: "all", type: "all", query: "", showArchived: false, focusId: null }, data, ctx, t);
   const header = hubHeader("requests", "", { active: 1, week: 0 }, null, "fr", t);
   const doc = hubDocument(header, "requests", { tab: "requests" }, requestsNodes(page, t), page.refreshAfterMs);
-  assert.deepEqual(readBack(doc), doc);
+  assert.deepEqual(readBack(doc), plainSpaces(doc));
 });
 
 test("les gestes passent par la porte de Vigie, avec leurs mots", () => {

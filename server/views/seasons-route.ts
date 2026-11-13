@@ -16,6 +16,9 @@ import { titleParam } from "./params";
 import { selfFetch, type SelfFetch } from "./sources/self-fetch";
 import { loadTitleContext } from "./sources/title-context";
 import { translator } from "./text";
+import { action } from "./schema/build";
+import { restrictedDocument, seasonsDocument } from "./schema/sheets-doc";
+import { toWire } from "./schema/wire";
 import type { ViewContext } from "./view-context";
 
 /** La fiche Jellyseerr d'un titre ; `restricted` : le contrôle parental la refuse à ce profil. */
@@ -38,9 +41,13 @@ export async function seasonsView(app: FastifyInstance, request: FastifyRequest,
     fetch.get<{ seasons: number[] }>("/requests/lookup", { mediaType: "tv", tmdbId: String(title.tmdbId) }),
     fetch.get<{ profiles: SeerProfile[] }>("/profiles"),
   ]);
-  if (restricted) return { view: "seasons", restricted: { title: t("restrictedTitle"), text: t("restrictedTitleHint") }, model: null };
+  if (restricted) return query.format === "model"
+    ? { view: "seasons", restricted: { title: t("restrictedTitle"), text: t("restrictedTitleHint") }, model: null }
+    : toWire(restrictedDocument(t("restrictedTitle"), t("restrictedTitleHint")));
   if (!detail) return { view: "seasons", model: null };
   const model = seasonPick(detail, lookup?.seasons ?? [], titles.specialSeasons, profiles?.profiles ?? [],
     isAnimeTitle(detail, { originCountry: (detail as { originCountry?: string[] }).originCountry }), ctx.platform, t);
-  return { view: "seasons", model, more: { label: t("moreInfo"), view: { path: "/views/title", params: { title: `tv:${title.tmdbId}` } } } };
+  if (query.format === "model") return { view: "seasons", model };
+  const more = action({ kind: "view", id: "more", label: t("moreInfo"), style: "secondary", presentation: "sheet", view: { path: "/views/title", params: { title: `tv:${title.tmdbId}` } } });
+  return toWire(seasonsDocument(model, more, { title: `tv:${title.tmdbId}` }));
 }

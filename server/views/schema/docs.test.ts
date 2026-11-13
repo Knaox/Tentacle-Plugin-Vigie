@@ -18,7 +18,7 @@ import { calendarNodes } from "./calendar-doc";
 import { catalogNodes, searchNodes } from "./catalog-doc";
 import { discoverNodes } from "./discover-doc";
 import { hubDocument } from "./hub-doc";
-import { readBack } from "./testing";
+import { plainSpaces, readBack } from "./testing";
 
 const t = translator("fr");
 const ctx: ViewContext = { lang: "fr", platform: "web", screen: "wide", timeZone: "Europe/Paris", now: new Date("2026-11-13T10:00:00Z"), user: { userId: "u", username: "u", isAdmin: false } };
@@ -35,7 +35,7 @@ test("Découvrir : servi puis relu = construit", () => {
     providers: [{ id: 8, name: "Netflix", logoPath: "/n.png" }],
   }, emptyTitleContext(), "web", t);
   const d = doc(discoverNodes(sections));
-  assert.deepEqual(readBack(d), d);
+  assert.deepEqual(readBack(d), plainSpaces(d));
   assert.equal(d.body[0].kind, "tabs");
   assert.equal(d.body[0].kind === "tabs" && d.body[0].tabs[3].badge?.label, "99+");
 });
@@ -44,7 +44,7 @@ test("Catalogue : servi puis relu = construit, la suite par /views/hub/more", ()
   const params = readCatalogParams({ preset: "popular:movies", genres: "28", providers: "8", from: "discover" });
   const page = catalogPage(params, { items: [movie(5), movie(6)], total: 60, capped: false, failed: false, providers: [{ id: 8, name: "Netflix", logoPath: "/n.png" }] }, emptyTitleContext(), ctx, t);
   const d = doc(catalogNodes(page));
-  assert.deepEqual(readBack(d), d);
+  assert.deepEqual(readBack(d), plainSpaces(d));
   const grid = d.body.find((n) => n.kind === "grid");
   assert.deepEqual(grid?.kind === "grid" && grid.more, { path: "/views/hub/more", params: { page: "2" } });
 });
@@ -54,7 +54,7 @@ test("Calendrier (semaine, mois, agenda) : servi puis relu = construit", () => {
     const page = calendarPage({ scope: "all", layout, anchor: null, listDays: 60, showPast: false, filters: DEFAULT_RELEASES_FILTERS },
       { personal: [item({ tmdbId: 7 })], global: [item({ tmdbId: 8, requestStatus: null, state: null })], partial: false, providers: [{ id: 8, name: "Netflix", logoPath: "/n.png" }] }, ctx, t);
     const d = doc(calendarNodes(page, "2026-11-13"));
-    assert.deepEqual(readBack(d), d, layout);
+    assert.deepEqual(readBack(d), plainSpaces(d), layout);
   }
 });
 
@@ -64,5 +64,5 @@ test("Recherche : servi puis relu = construit", () => {
     people: [{ id: 3, mediaType: "person", name: "Timothée", profilePath: "/t.jpg", knownForDepartment: "Acting", popularity: 9, knownFor: [movie(9)] }],
     facets: [{ kind: "provider", id: 8, label: "Netflix", logoPath: "/n.png" }], page: 1, hasMore: true, blockedCount: 0, blockedActive: false, indexing: false, tookMs: 2 };
   const d = doc(searchNodes(searchPage(found, false, emptyTitleContext(), "web", t)));
-  assert.deepEqual(readBack(d), d);
+  assert.deepEqual(readBack(d), plainSpaces(d));
 });

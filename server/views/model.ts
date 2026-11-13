@@ -70,6 +70,7 @@ export type FieldModel =
       kind: "checkboxes";
       key: string;
       label: string;
+      hint?: string;
       options: ReadonlyArray<{ value: string | number; label: string; checked: boolean; disabled: boolean; hint?: string }>;
     }
   | { kind: "toggle"; key: string; label: string; hint: string | null; value: boolean }

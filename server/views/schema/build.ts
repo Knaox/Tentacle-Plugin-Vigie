@@ -67,7 +67,7 @@ export function field(f: FieldModel): ViewField {
   switch (f.kind) {
     // Les valeurs d'un multi-choix sont des CHAÎNES (contrat) : la porte des gestes rend leurs nombres aux saisons.
     case "checkboxes":
-      return { ...base, kind: "multiselect", value: f.options.filter((o) => o.checked).map((o) => String(o.value)),
+      return { ...base, kind: "multiselect", hint: f.hint ? fitLine(f.hint, 200) : null, value: f.options.filter((o) => o.checked).map((o) => String(o.value)),
         options: f.options.map((o) => ({ value: String(o.value), label: o.label, hint: o.hint ?? null, image: null, disabled: o.disabled })) };
     case "toggle":
       return { ...base, kind: "toggle", hint: f.hint ? fitLine(f.hint, 200) : null, value: f.value, options: [] };

@@ -43,6 +43,8 @@ export interface SeasonPickModel {
   /** « Demander N saisons » : l'hôte remplace `{count}` par le nombre coché ; rien de coché : `emptyLabel`. */
   submitTemplate: string;
   emptyLabel: string;
+  /** Le libellé du bouton d'envoi d'un formulaire (le nombre coché, l'app ne le connaît pas). */
+  submitLabel: string;
 }
 
 export function seasonPick(
@@ -74,7 +76,7 @@ export function seasonPick(
   const free = rows.filter((r) => r.free);
   const usable = profilesFor(profiles, "tv", isAnime);
   const fields: FieldModel[] = free.length === 0 ? [] : [
-    { kind: "checkboxes", key: "seasons", label: t("quickSeasonsHint"),
+    { kind: "checkboxes", key: "seasons", label: t("seasonsTitle"), hint: t("quickSeasonsHint"),
       options: free.map((r) => ({ value: r.number, label: r.name, checked: false, disabled: false, hint: r.detail })) },
     ...(usable.length > 0 ? [{ kind: "select" as const, key: "profileId", label: t("profileLabel"), value: defaultProfileId,
       options: usable.map((p) => ({ value: p.id, label: p.name })) }] : []),
@@ -95,5 +97,6 @@ export function seasonPick(
     },
     submitTemplate: t("requestSeasons", { count: "{count}" }),
     emptyLabel: t("selectSeasonsPrompt"),
+    submitLabel: t("request"),
   };
 }

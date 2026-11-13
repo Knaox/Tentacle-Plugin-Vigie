@@ -1,0 +1,55 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { SeerrMovieDetail, SeerrTvDetail } from "../../../src/api/types";
+import { personPage } from "../models/person-page";
+import { seasonPick } from "../models/season-pick";
+import { titleBody } from "../models/title-body";
+import { titleHeader } from "../models/title-header";
+import { emptyTitleContext } from "../sources/title-context";
+import { translator } from "../text";
+import type { ViewContext } from "../view-context";
+import { personDocument, restrictedDocument, seasonsDocument, titleDocument } from "./sheets-doc";
+import { plainSpaces, readBack } from "./testing";
+
+const t = translator("fr");
+const ctx: ViewContext = { lang: "fr", platform: "web", screen: "wide", timeZone: "Europe/Paris", now: new Date("2026-11-13T10:00:00Z"), user: { userId: "u", username: "u", isAdmin: false } };
+const tv = { id: 1399, name: "GoT", overview: "Hiver.", tagline: "L'hiver vient", posterPath: "/p.jpg", backdropPath: "/b.jpg", firstAirDate: "2011-04-17",
+  voteAverage: 8.4, voteCount: 21000, genres: [{ id: 18, name: "Drame" }], status: "Ended", originalLanguage: "en",
+  seasons: [{ id: 1, seasonNumber: 1, name: "1", episodeCount: 10, airDate: "2011-04-17" }, { id: 2, seasonNumber: 2, name: "Saison 2", episodeCount: 10 }],
+  mediaInfo: { status: 4, seasons: [{ id: 1, seasonNumber: 1, status: 5 }] },
+  credits: { cast: [{ id: 22970, name: "Peter Dinklage", character: "Tyrion", profilePath: "/d.jpg" }] },
+  nextEpisodeToAir: { id: 9, seasonNumber: 2, episodeNumber: 1, name: "Episode 1", airDate: "2026-11-20" },
+} as unknown as SeerrTvDetail;
+
+test("la fiche d'une série : servie puis relue = construite", () => {
+  const pick = seasonPick(tv, [], false, [{ id: "p", name: "4K", targetMediaType: "tv" }], false, "web", t);
+  const header = titleHeader({ title: { mediaType: "tv", tmdbId: 1399 }, detail: tv, status: { state: "partial", percent: null }, verdict: null,
+    profiles: [], maskedAllowed: false, freeSeasons: 1, hasTrailer: true }, ctx, t);
+  const body = titleBody({ detail: tv, mediaType: "tv", verdict: null, episodes: null, locks: new Map([[1, 5]]), collection: [], similar: [] }, emptyTitleContext(), ctx, t);
+  const d = titleDocument(header, body, pick, { title: "tv:1399" });
+  assert.deepEqual(readBack(d), plainSpaces(d));
+  const form = d.body.flatMap((n) => n.kind === "section" ? n.children : [n]).find((n) => n.kind === "form");
+  assert.ok(form?.kind === "form" && form.submit.do.kind === "call" && form.submit.do.path === "/views/act/requests");
+  assert.ok(form?.kind === "form" && form.fields.some((f) => f.key === "seasons" && f.options.length === 1));
+});
+
+test("un film libre : son formulaire de demande", () => {
+  const movie = { id: 603, title: "Matrix", overview: "Neo.", releaseDate: "1999-03-31", runtime: 136, posterPath: "/m.jpg" } as SeerrMovieDetail;
+  const header = titleHeader({ title: { mediaType: "movie", tmdbId: 603 }, detail: movie, status: null, verdict: null,
+    profiles: [{ id: "q", name: "1080p", targetMediaType: "movie" }], maskedAllowed: false, freeSeasons: 0, hasTrailer: true }, ctx, t);
+  const body = titleBody({ detail: movie, mediaType: "movie", verdict: null, episodes: null, locks: new Map(), collection: [], similar: [] }, emptyTitleContext(), ctx, t);
+  const d = titleDocument(header, body, null, { title: "movie:603" });
+  assert.deepEqual(readBack(d), plainSpaces(d));
+  assert.ok(d.body.some((n) => n.kind === "form" && n.id === "request"));
+});
+
+test("saisons, personne, titre caché : servis puis relus = construits", () => {
+  const seasons = seasonsDocument(seasonPick(tv, [], false, [], false, "web", t), null, { title: "tv:1399" });
+  assert.deepEqual(readBack(seasons), plainSpaces(seasons));
+  const person = personPage({ id: 1, name: "Keanu", knownForDepartment: "Acting", biography: "Né à Beyrouth." },
+    { cast: [{ id: 603, mediaType: "movie", title: "Matrix", posterPath: "/m.jpg" }], crew: [] }, "all", emptyTitleContext(), "web", t)!;
+  const p = personDocument(person, { id: "1" });
+  assert.deepEqual(readBack(p), plainSpaces(p));
+  const hidden = restrictedDocument(t("restrictedTitle"), t("restrictedTitleHint"));
+  assert.deepEqual(readBack(hidden), plainSpaces(hidden));
+});

@@ -23,6 +23,8 @@ import { loadDetail } from "./seasons-route";
 import { selfFetch } from "./sources/self-fetch";
 import { loadTitleContext } from "./sources/title-context";
 import { translator } from "./text";
+import { restrictedDocument, titleDocument } from "./schema/sheets-doc";
+import { toWire } from "./schema/wire";
 import type { ViewContext } from "./view-context";
 
 export async function titleView(app: FastifyInstance, request: FastifyRequest, ctx: ViewContext) {
@@ -42,7 +44,9 @@ export async function titleView(app: FastifyInstance, request: FastifyRequest, c
     tv ? fetch.get<SeriesEpisodeStates>("/episodes/states", { tmdbId: String(title.tmdbId) }) : Promise.resolve(null),
     fetch.get<{ profiles: SeerProfile[] }>("/profiles"),
   ]);
-  if (restricted) return { view: "title", restricted: { title: t("restrictedTitle"), text: t("restrictedTitleHint") }, model: null };
+  if (restricted) return query.format === "model"
+    ? { view: "title", restricted: { title: t("restrictedTitle"), text: t("restrictedTitleHint") }, model: null }
+    : toWire(restrictedDocument(t("restrictedTitle"), t("restrictedTitleHint")));
   if (!detail) return { view: "title", model: null };
   const collectionId = !tv ? detail.collection?.id : undefined;
   const collection = collectionId
@@ -56,9 +60,7 @@ export async function titleView(app: FastifyInstance, request: FastifyRequest, c
     isAnimeTitle(detail, { originCountry: (detail as { originCountry?: string[] }).originCountry }), ctx.platform, t, locked,
     text(query.profile, 80) || null) : null;
   const verdict = verdicts?.results?.find((v) => v.tmdbId === title.tmdbId && v.mediaType === title.mediaType) ?? null;
-  return {
-    view: "title",
-    model: {
+  const model = {
       header: titleHeader({
         title, detail, status, verdict, profiles: profiles?.profiles ?? [], maskedAllowed: titles.maskedAllowed,
         freeSeasons: pick ? pick.seasons.filter((s) => s.free).length : 0,
@@ -72,6 +74,9 @@ export async function titleView(app: FastifyInstance, request: FastifyRequest, c
         similar: (similar?.results ?? []).map((s) => ({ ...s, mediaType: s.mediaType ?? title.mediaType })),
       }, titles, ctx, t),
       seasonsForm: pick,
-    },
   };
+  if (query.format === "model") return { view: "title", model };
+  const state: Record<string, string> = { title: `${title.mediaType}:${title.tmdbId}` };
+  if (locked.length > 0) state.locked = locked.join(",");
+  return toWire(titleDocument(model.header, model.body, pick, state));
 }

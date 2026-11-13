@@ -1,0 +1,95 @@
+/* ------------------------------------------------------------------ */
+/*  Vigie — Personne, saisons et fiche dans le contrat des vues          */
+/* ------------------------------------------------------------------ */
+
+import { VIEW_CONTRACT, type ViewAction } from "../contract/viewContract";
+import type { ViewDocument, ViewNode } from "../contract/viewContractNodes";
+import type { PersonPageModel } from "../models/person-page";
+import type { SeasonPickModel } from "../models/season-pick";
+import type { TitleBodyModel } from "../models/title-body";
+import type { TitleHeaderModel } from "../models/title-header";
+import { action, callDo, field, image, stateBadge, titleKey } from "./build";
+import { posterGrid } from "./cards-doc";
+
+const doc = (title: string, subtitle: string | null, state: Record<string, string>, body: ViewNode[], refreshMs: number | null = null): ViewDocument =>
+  ({ contract: VIEW_CONTRACT, title, subtitle, state, refreshMs, toolbar: [], body });
+
+const section = (title: string, children: ViewNode[], subtitle: string | null = null): ViewNode =>
+  ({ kind: "section", title, subtitle, collapsed: null, actions: [], children });
+
+/** Un titre caché par le contrôle parental : rien qui le nomme. */
+export function restrictedDocument(title: string, text: string): ViewDocument {
+  return doc(title, null, {}, [{ kind: "notice", tone: "neutral", title, text, actions: [] }]);
+}
+
+export function personDocument(p: PersonPageModel, state: Record<string, string>): ViewDocument {
+  const body: ViewNode[] = [
+    { kind: "header", title: p.name, subtitle: p.department, image: image(p.imageUrl, p.name), backdrop: null, meta: [], text: null,
+      badges: [], logos: [], subject: null, open: null, actions: [] },
+  ];
+  if (p.bio) body.push({ kind: "text", text: p.bio.text, style: "body", tone: "neutral", clamp: 5 });
+  body.push(section(`${p.filmography.title} (${p.filmography.count})`, [
+    { kind: "tabs", param: p.filmography.filter.param, style: "segmented", selected: p.filmography.filter.options.find((o) => o.selected)?.value ?? null,
+      tabs: p.filmography.filter.options.map((o) => ({ value: o.value, label: o.label, badge: null })) },
+    posterGrid(p.filmography.cards, false),
+  ]));
+  return doc(p.name, p.department, state, body);
+}
+
+/** Le formulaire des saisons : cases, profil, « Demander N saisons » (mots par la porte des gestes). */
+export function seasonsForm(pick: SeasonPickModel, id = "seasons"): ViewNode {
+  if (pick.allTaken) return { kind: "notice", tone: "info", title: null, text: pick.allTaken, actions: [] };
+  const submit: ViewAction = { ...action(pick.submit), label: pick.submitLabel,
+    do: callDo("POST", "/requests", pick.submit.body, "requestSeasons") };
+  return { kind: "form", id, fields: pick.fields.map(field), submit, secondary: [] };
+}
+
+export function seasonsDocument(pick: SeasonPickModel, more: ViewAction | null, state: Record<string, string>): ViewDocument {
+  const body: ViewNode[] = [
+    { kind: "list", total: pick.seasons.length, empty: null, more: null, select: null, items: pick.seasons.map((s) => ({
+      id: `season-${s.number}`, title: s.name, subtitle: s.detail, image: null, icon: null,
+      badges: [stateBadge(s.state)].filter((b): b is NonNullable<typeof b> => b !== null), meta: [], logos: [], progress: null,
+      subject: null, open: null, primary: null, actions: [], controls: [], detail: [] })) },
+    seasonsForm(pick),
+  ];
+  if (more) body.push({ kind: "actions", items: [more] });
+  return doc(pick.title, pick.hint, state, body);
+}
+
+export function titleDocument(h: TitleHeaderModel, b: TitleBodyModel, pick: SeasonPickModel | null, state: Record<string, string>): ViewDocument {
+  const meta = [h.eyebrow, h.rating ? `★ ${h.rating.value} (${h.rating.votes})` : "", h.certification ?? "", h.genres.join(", ")].filter(Boolean);
+  const badges = [stateBadge(h.state), h.channel ? { label: h.channel, tone: "neutral" as const } : null].filter((x): x is NonNullable<typeof x> => x !== null);
+  const body: ViewNode[] = [{
+    kind: "header", title: h.name, subtitle: h.originalName, image: image(h.posterUrl, h.name), backdrop: image(h.backdropUrl, h.name),
+    meta, text: h.gaps, badges, logos: h.providers.map((p) => ({ label: p.name, image: image(p.logoUrl, p.name) })),
+    subject: titleKey(h.title), open: null, actions: h.actions.map((a) => action(a)).slice(0, 6),
+  }];
+  if (h.request) {
+    body.push({ kind: "form", id: "request", fields: h.request.fields.map(field), secondary: [],
+      submit: { ...action(h.request.submit), do: callDo("POST", "/requests", h.request.submit.body, "request") } });
+    if (h.request.hint) body.push({ kind: "text", text: h.request.hint, style: "caption", tone: "neutral", clamp: null });
+  }
+  if (h.closedNote) body.push({ kind: "notice", tone: "neutral", title: null, text: h.closedNote, actions: [] });
+  if (b.synopsis) body.push(...(b.synopsis.tagline ? [{ kind: "text" as const, text: b.synopsis.tagline, style: "caption" as const, tone: "neutral" as const, clamp: null }] : []),
+    { kind: "text", text: b.synopsis.text, style: "body", tone: "neutral", clamp: 4 });
+  if (b.nextEpisode) body.push({ kind: "notice", tone: "info", title: b.nextEpisode.title,
+    text: `${b.nextEpisode.code} · ${b.nextEpisode.name} — ${b.nextEpisode.when}`, actions: [action(b.nextEpisode.open)] });
+  if (b.seasons) body.push(section(b.seasons.title, [
+    { kind: "list", total: b.seasons.items.length, empty: null, more: null, select: null, items: b.seasons.items.map((s) => ({
+      id: `season-${s.number}`, title: s.name, subtitle: s.detail, image: null, icon: null,
+      badges: [stateBadge(s.state)].filter((x): x is NonNullable<typeof x> => x !== null), meta: [], logos: [], progress: null,
+      subject: null, open: null, primary: null, actions: [], controls: [], detail: [] })) },
+    ...(pick && !pick.allTaken ? [seasonsForm(pick)] : []),
+  ], b.seasons.hint));
+  if (b.cast) body.push(section(b.cast.title, [{ kind: "grid", layout: "round", row: true, total: null, empty: null, more: null, select: null, seeAll: null,
+    items: b.cast.people.map((p, i) => ({ id: `cast-${i}`, title: p.name, subtitle: p.role, image: image(p.imageUrl, p.name), badges: [], band: null,
+      lines: [], logos: [], progress: null, rating: null, subject: null, open: action(p.open), primary: null, actions: [] })) }]));
+  const facts: ViewNode[] = [];
+  if (b.releases) facts.push(section(b.releases.title, [{ kind: "facts", rows: [...b.releases.lines, ...(b.releases.outlook ? [b.releases.outlook] : [])]
+    .map((line, i) => ({ label: i === 0 ? b.releases!.title : "·", value: line, tone: "neutral" as const })) }]));
+  if (b.facts) facts.push(section(b.facts.title, [{ kind: "facts", rows: b.facts.rows.map((r) => ({ ...r, tone: "neutral" as const })) }]));
+  if (facts.length > 0) body.push({ kind: "columns", children: facts });
+  if (b.collection) body.push(section(b.collection.title, [posterGrid(b.collection.cards, true)], b.collection.subtitle));
+  if (b.similar) body.push(section(b.similar.title, [posterGrid(b.similar.cards, true)]));
+  return doc(h.name, h.eyebrow, state, body, 30_000);
+}
