@@ -1,0 +1,210 @@
+/**
+ * Le contrat des vues (v1), suite : les éléments des collections, les NŒUDS
+ * (liste fermée de `kind`) et le document. Voir `viewContract.ts`.
+ */
+
+import type {
+  ViewAction, ViewBadge, ViewField, ViewIcon, ViewImage, ViewLogo, ViewMore, ViewProgress, ViewTitleKey, ViewTone,
+  VIEW_CONTRACT,
+} from "./viewContract";
+
+export interface ViewEmpty {
+  icon: ViewIcon | null;
+  title: string;
+  text: string | null;
+  action: ViewAction | null;
+}
+
+/** Le mode sélection d'une collection : ses gestes groupés reçoivent `ids` (les éléments choisis) dans leur corps. */
+export interface ViewSelect {
+  actions: ViewAction[];
+}
+
+export interface ViewListItem {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  image: ViewImage | null;
+  icon: ViewIcon | null;
+  badges: ViewBadge[];
+  meta: string[];
+  logos: ViewLogo[];
+  progress: ViewProgress | null;
+  /** Le titre TMDB que montre la ligne : l'app y pose SES marques (note, Ma liste, j'aime). */
+  subject: ViewTitleKey | null;
+  open: ViewAction | null;
+  /** L'action principale, en tête ; les autres (`actions`) dans le menu « ⋯ ». */
+  primary: ViewAction | null;
+  actions: ViewAction[];
+  controls: ViewField[];
+  /** Le détail DÉPLIABLE de la ligne (saisons d'une demande…). */
+  detail: ViewNode[];
+}
+
+export type ViewGridLayout = "poster" | "landscape" | "square" | "round";
+
+/** Le bandeau d'état d'une affiche : un mot, son ton, et l'avancement s'il y en a un. */
+export interface ViewBand {
+  label: string;
+  tone: ViewTone;
+  value: number | null;
+}
+
+/**
+ * Une case de grille. Avec `subject`, l'app joue l'aperçu de la bande-annonce de
+ * CE titre (sa machine, au survol ou au focus) et y pose ses marques.
+ */
+export interface ViewGridItem {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  image: ViewImage | null;
+  badges: ViewBadge[];
+  band: ViewBand | null;
+  /** Des lignes sous la légende (« Au cinéma », « Il manque 2 saisons »). */
+  lines: string[];
+  logos: ViewLogo[];
+  progress: ViewProgress | null;
+  /** Une note sur 10, ou rien. */
+  rating: number | null;
+  subject: ViewTitleKey | null;
+  open: ViewAction | null;
+  primary: ViewAction | null;
+  actions: ViewAction[];
+}
+
+export interface ViewCalendarEvent {
+  id: string;
+  /** « AAAA-MM-JJ », le jour LOCAL (l'extension le calcule d'après `tz`). */
+  date: string;
+  /** « HH:MM » local, ou rien. */
+  time: string | null;
+  title: string;
+  subtitle: string | null;
+  image: ViewImage | null;
+  tone: ViewTone;
+  badges: ViewBadge[];
+  logos: ViewLogo[];
+  subject: ViewTitleKey | null;
+  open: ViewAction | null;
+}
+
+export type ViewCalendarMode = "month" | "week" | "agenda";
+
+export interface ViewTab {
+  value: string;
+  label: string;
+  badge: ViewBadge | null;
+}
+
+export type ViewStepState = "done" | "current" | "todo" | "error";
+
+export interface ViewStep {
+  title: string;
+  state: ViewStepState;
+  text: string | null;
+  children: ViewNode[];
+}
+
+export interface ViewStat {
+  label: string;
+  value: string;
+  hint: string | null;
+  tone: ViewTone;
+}
+
+export interface ViewFact {
+  label: string;
+  value: string;
+  tone: ViewTone;
+}
+
+export interface ViewSlide {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  text: string | null;
+  backdrop: ViewImage | null;
+  poster: ViewImage | null;
+  badges: ViewBadge[];
+  subject: ViewTitleKey | null;
+  open: ViewAction | null;
+  actions: ViewAction[];
+}
+
+export interface ViewFilterSection {
+  title: string | null;
+  /** Le résumé replié (« 3 genres »). */
+  summary: string | null;
+  collapsed: boolean;
+  fields: ViewField[];
+}
+
+export interface ViewColumn {
+  key: string;
+  label: string;
+  align: "start" | "end";
+}
+
+/** Une cellule : un texte, une pastille, ou un champ qui enregistre aussitôt. */
+export interface ViewCell {
+  text: string | null;
+  badge: ViewBadge | null;
+  control: ViewField | null;
+}
+
+export interface ViewRow {
+  id: string;
+  cells: ViewCell[];
+  open: ViewAction | null;
+  actions: ViewAction[];
+}
+
+export type ViewTextStyle = "body" | "caption" | "title" | "heading";
+
+/** Les nœuds d'une vue — liste FERMÉE (`kind`). */
+export type ViewNode =
+  | { kind: "text"; text: string; style: ViewTextStyle; tone: ViewTone; clamp: number | null }
+  | { kind: "section"; title: string | null; subtitle: string | null; collapsed: boolean | null; actions: ViewAction[]; children: ViewNode[] }
+  | { kind: "columns"; children: ViewNode[] }
+  | { kind: "header"; title: string; subtitle: string | null; image: ViewImage | null; backdrop: ViewImage | null; meta: string[]; text: string | null; badges: ViewBadge[]; logos: ViewLogo[]; subject: ViewTitleKey | null; open: ViewAction | null; actions: ViewAction[] }
+  | { kind: "tabs"; param: string; style: "tabs" | "segmented"; selected: string | null; tabs: ViewTab[] }
+  | { kind: "list"; total: number | null; items: ViewListItem[]; empty: ViewEmpty | null; more: ViewMore | null; select: ViewSelect | null }
+  | { kind: "grid"; layout: ViewGridLayout; row: boolean; total: number | null; items: ViewGridItem[]; empty: ViewEmpty | null; more: ViewMore | null; select: ViewSelect | null; seeAll: ViewAction | null }
+  | { kind: "carousel"; slides: ViewSlide[] }
+  | { kind: "calendar"; mode: ViewCalendarMode; param: string; value: string; title: string; prev: string | null; next: string | null; today: string | null; events: ViewCalendarEvent[] }
+  | { kind: "rating"; label: string | null; value: number | null; min: number; max: number; step: number; submit: ViewAction; clear: ViewAction | null }
+  | { kind: "form"; id: string; fields: ViewField[]; submit: ViewAction; secondary: ViewAction[] }
+  | { kind: "filters"; sections: ViewFilterSection[]; resultCount: number | null; live: boolean }
+  | { kind: "table"; columns: ViewColumn[]; rows: ViewRow[]; empty: ViewEmpty | null }
+  | { kind: "notice"; tone: ViewTone; title: string | null; text: string; actions: ViewAction[] }
+  | { kind: "stats"; items: ViewStat[] }
+  | { kind: "facts"; rows: ViewFact[] }
+  | { kind: "progress"; progress: ViewProgress }
+  | { kind: "steps"; items: ViewStep[] }
+  | { kind: "code"; text: string; copy: boolean }
+  | { kind: "image"; image: ViewImage; caption: string | null }
+  | { kind: "actions"; items: ViewAction[] }
+  | { kind: "empty"; empty: ViewEmpty }
+  | { kind: "divider" };
+
+export type ViewNodeKind = ViewNode["kind"];
+
+/** Une vue servie par une extension, LUE (tout ce qui ne se lisait pas en est retiré). */
+export interface ViewDocument {
+  contract: typeof VIEW_CONTRACT;
+  title: string;
+  subtitle: string | null;
+  /** L'état de la vue (filtres, onglet, période…) : renvoyé en paramètres à chaque relecture. */
+  state: Record<string, string>;
+  /** Relire la vue après N ms tant qu'elle est À L'ÉCRAN (2 000 à 3 600 000), ou jamais. */
+  refreshMs: number | null;
+  toolbar: ViewAction[];
+  body: ViewNode[];
+}
+
+/** La page suivante d'une liste ou d'une grille. */
+export interface ViewMorePage<T> {
+  items: T[];
+  more: ViewMore | null;
+}
