@@ -9,7 +9,7 @@
  * bundle et ses routes restent pour les clients déjà livrés.
  */
 
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { VigieDb } from "../storage/vigie-db";
 import { accountLang } from "../arrival/account-lang";
 import { viewContextOf } from "./context";
@@ -18,12 +18,26 @@ import { personView } from "./person-route";
 import { seasonsView } from "./seasons-route";
 import { titleView } from "./title-route";
 import { registerActRoute } from "./act-route";
+import { registerAdminRoutes, type AdminConfigPort } from "./admin/admin-routes";
+import { adminProfileView, adminUserView, adminView } from "./admin/admin-view";
 
 export { readCalendarParams, readRequestsParams } from "./read-params";
 
-export function registerViewRoutes(app: FastifyInstance, db: VigieDb): void {
+export interface ViewRoutesOptions {
+  config: AdminConfigPort;
+  requireAdmin: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+}
+
+export function registerViewRoutes(app: FastifyInstance, db: VigieDb, options?: ViewRoutesOptions): void {
   const langOf = (userId: string) => accountLang(db, userId);
   registerActRoute(app, db);
+  if (options) {
+    registerAdminRoutes(app, options.config, options.requireAdmin, langOf);
+    const guard = { preHandler: options.requireAdmin };
+    app.get("/views/admin", guard, async (request) => adminView(app, request, await viewContextOf(request, langOf), options.config));
+    app.get("/views/admin/user", guard, async (request) => adminUserView(app, request, await viewContextOf(request, langOf)));
+    app.get("/views/admin/profile", guard, async (request) => adminProfileView(app, request, await viewContextOf(request, langOf), options.config));
+  }
 
   app.get("/views/hub", async (request) => hubView(app, request, await viewContextOf(request, langOf)));
   app.get("/views/hub/more", async (request) => hubMore(app, request, await viewContextOf(request, langOf)));

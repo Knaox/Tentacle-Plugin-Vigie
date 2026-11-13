@@ -95,7 +95,8 @@ export function fitLine(text: string, max: number): string {
 export const FEEDBACK_KEY = "vigieOp";
 
 /** Les mots du résultat d'un geste : une clé d'une liste FERMÉE, que `/views/act` traduit (act-route.ts). */
-export type FeedbackOp = "request" | "requestSeasons" | "retry" | "delete" | "mark" | "retryDelete" | "forget" | "bulkDelete" | "bulkRetry";
+export type FeedbackOp = "request" | "requestSeasons" | "retry" | "delete" | "mark" | "retryDelete" | "forget" | "bulkDelete" | "bulkRetry"
+  | "sync" | "import" | "reassign" | "forgetUser" | "deleteSeerr" | "link" | "saveUser";
 
 /** Une route de Vigie, appelée par la porte des gestes (`/views/act…`), qui rend un `ViewActionResult`. */
 export function callDo(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body: Readonly<Record<string, unknown>> | undefined, op: FeedbackOp | null): ViewDo {

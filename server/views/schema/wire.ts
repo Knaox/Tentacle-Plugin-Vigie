@@ -26,6 +26,8 @@ function serve(value: unknown): unknown {
   }
   const out: Record<string, unknown> = {};
   for (const [key, inner] of Object.entries(record)) out[key] = serve(inner);
+  // Une confirmation sans champ : `fields` omis (le lecteur refuse `[]`, défaut signalé à `extensions` le 13/11).
+  if ("confirm" in record && "title" in record && Array.isArray(record.fields) && record.fields.length === 0) delete out.fields;
   return out;
 }
 

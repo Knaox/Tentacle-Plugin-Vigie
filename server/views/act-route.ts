@@ -19,6 +19,7 @@ import type { VigieDb } from "../storage/vigie-db";
 import { tmdbImage } from "./format";
 import { FEEDBACK_KEY, type FeedbackOp } from "./schema/build";
 import { translator } from "./text";
+import { dailyLimitFor } from "../../src/components/admin/users/userFilters";
 
 /** Les routes de gestes que la porte rejoue (méthode + motif). */
 const ALLOWED: ReadonlyArray<[string, RegExp]> = [
@@ -26,6 +27,13 @@ const ALLOWED: ReadonlyArray<[string, RegExp]> = [
   ["DELETE", /^\/requests\/[\w-]{1,80}$/],
   ["POST", /^\/requests\/[\w-]{1,80}\/(retry|mark|retry-delete|forget)$/],
   ["POST", /^\/requests\/bulk-(delete|retry)$/],
+  // Administration : les routes d'origine gardent leur `requireAdmin`, la porte n'y change rien.
+  ["POST", /^\/admin\/users\/sync$/],
+  ["POST", /^\/admin\/sync-requests-ownership$/],
+  ["POST", /^\/admin\/users\/[\w-]{1,80}\/link$/],
+  ["PUT", /^\/admin\/users\/[\w-]{1,80}$/],
+  ["DELETE", /^\/admin\/users\/[\w-]{1,80}$/],
+  ["DELETE", /^\/admin\/seerr-users\/\d{1,9}$/],
 ];
 
 const FEEDBACK: Record<FeedbackOp, { ok: string; ko: string }> = {
@@ -38,13 +46,20 @@ const FEEDBACK: Record<FeedbackOp, { ok: string; ko: string }> = {
   forget: { ok: "requestForgotten", ko: "requestForgetError" },
   bulkDelete: { ok: "bulkDeleteSuccess", ko: "bulkError" },
   bulkRetry: { ok: "bulkRetrySuccess", ko: "bulkError" },
+  sync: { ok: "admSaved", ko: "admSyncFailed" },
+  import: { ok: "admSaved", ko: "admSyncFailed" },
+  reassign: { ok: "admSaved", ko: "admActionFailed" },
+  forgetUser: { ok: "admForgotten", ko: "admActionFailed" },
+  deleteSeerr: { ok: "admDeletedSeerr", ko: "admActionFailed" },
+  link: { ok: "admLinkDone", ko: "admActionFailed" },
+  saveUser: { ok: "adminUsersSaved", ko: "admActionFailed" },
 };
 
 const isOp = (v: unknown): v is FeedbackOp => typeof v === "string" && Object.prototype.hasOwnProperty.call(FEEDBACK, v);
 
 export function actResult(op: FeedbackOp | null, ok: boolean, body: Record<string, unknown>, t: (k: string, v?: Record<string, unknown>) => string): ViewActionResult {
   const count = Array.isArray(body.seasons) ? body.seasons.length : Array.isArray(body.ids) ? body.ids.length : 0;
-  const vars = { title: typeof body.title === "string" ? body.title : "", count };
+  const vars = { title: typeof body.title === "string" ? body.title : "", name: typeof body.name === "string" ? body.name : "", count, error: t("statusError") };
   const message = op ? t(ok ? FEEDBACK[op].ok : FEEDBACK[op].ko, vars) : null;
   const poster = typeof body.posterPath === "string" ? tmdbImage(body.posterPath, "w92") : null;
   return {
@@ -68,6 +83,13 @@ export function registerActRoute(app: FastifyInstance, db: VigieDb): void {
       const forwarded = Object.fromEntries(Object.entries(raw).filter(([k]) => k !== FEEDBACK_KEY));
       // Un multi-choix rend des chaînes (contrat) : les routes de Vigie attendent des numéros de saison.
       if (Array.isArray(forwarded.seasons)) forwarded.seasons = forwarded.seasons.map(Number).filter((n) => Number.isInteger(n) && n >= 0);
+      // La feuille d'un compte : mode + valeur → la limite enregistrée (`dailyLimitFor`, partagée avec le bundle).
+      if (op === "saveUser" && typeof forwarded.limitMode === "string") {
+        const mode = forwarded.limitMode === "unlimited" || forwarded.limitMode === "custom" ? forwarded.limitMode : "default";
+        forwarded.dailyLimit = dailyLimitFor(mode, Number(forwarded.limitValue));
+        delete forwarded.limitMode;
+        delete forwarded.limitValue;
+      }
       const headers: Record<string, string> = { "content-type": "application/json" };
       for (const name of ["authorization", "cookie", "user-agent", "x-forwarded-for", "x-real-ip"]) {
         const v = request.headers[name];

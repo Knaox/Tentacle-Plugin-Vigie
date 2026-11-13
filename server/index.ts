@@ -178,7 +178,18 @@ export default async function seerBackend(
   registerTitleGapRoutes(app, db, gwc);
   registerLiveRoutes(app);
   // Les vues déclaratives (apps qui dessinent sans bundle) — views/routes-views.ts.
-  registerViewRoutes(app, db);
+  registerViewRoutes(app, db, {
+    config: {
+      read: () => getPluginConfig(ctx),
+      // Même porte que PUT /config : la politique de retrait suit aussitôt.
+      write: (next) => {
+        const saved = writePluginConfig(__pluginDir, ctx.pluginId, next);
+        if (saved) liveState.setPolicy(forgetPolicyOf(saved));
+        return saved;
+      },
+    },
+    requireAdmin: ctx.requireAdmin,
+  });
 
   console.log("[SeerBackend] Routes registered");
 }

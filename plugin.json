@@ -130,6 +130,10 @@
       {
         "nav": "/discover",
         "view": "/views/hub"
+      },
+      {
+        "nav": "/admin/plugins/seer",
+        "view": "/views/admin"
       }
     ],
     "imageHosts": [
