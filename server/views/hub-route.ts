@@ -11,11 +11,16 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { hubHeader, HUB_TABS, MIN_SEARCH, type HubTab } from "./models/hub-header";
 import { calendarPage } from "./models/calendar-page";
+import { catalogPage } from "./models/catalog-page";
+import { readCatalogParams } from "./models/catalog-params";
 import { discoverPage } from "./models/discover-page";
 import { requestsPage } from "./models/requests-page";
 import { oneOf, text } from "./params";
 import { readCalendarParams, readRequestsParams } from "./read-params";
 import { loadCalendarData } from "./sources/calendar-source";
+import { loadCatalogPage } from "./sources/catalog-source";
+import type { Provider } from "./models/calendar-entry";
+import { regionForLanguage } from "../../src/utils/region";
 import { loadDiscoverData } from "./sources/discover-source";
 import { loadHubHeader } from "./sources/hub-source";
 import { loadRequestsData } from "./sources/requests-source";
@@ -42,8 +47,16 @@ async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubT
       const params = readCalendarParams(query);
       return calendarPage(params, await loadCalendarData(fetch, params, ctx), ctx, t);
     }
-    // Le Catalogue et la recherche arrivent dans les étapes suivantes.
-    case "catalog":
+    case "catalog": {
+      const params = readCatalogParams(query);
+      const [titles, page, providers] = await Promise.all([
+        loadTitleContext(fetch),
+        loadCatalogPage(fetch, params, ctx),
+        fetch.get<{ results: Provider[] }>("/calendar/providers", { region: regionForLanguage(ctx.lang, "FR") }),
+      ]);
+      return catalogPage(params, { ...page, providers: providers?.results ?? [] }, titles, ctx, t);
+    }
+    // La recherche arrive dans l'étape suivante.
     case "search":
       return null;
   }
