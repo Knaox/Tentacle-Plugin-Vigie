@@ -17,24 +17,9 @@ import type { LocalRequest } from "../api/types";
 import { Sheet } from "../components/ui/Sheet";
 import { CheckIcon, CloseIcon, ListIcon, PlayIcon, PlusIcon, RetryIcon, TrashIcon } from "../components/ui/icons";
 
-export type RequestAction = "open" | "watch" | "addSeasons" | "retry" | "mark" | "retryDelete" | "forget" | "delete";
+import { availableActions, type RequestAction } from "./requestActions";
 
-/** Ce qu'une demande permet, selon où elle en est. */
-export function availableActions(request: LocalRequest): RequestAction[] {
-  const { status } = request;
-  const out: RequestAction[] = ["open"];
-  if (status === "available" || status === "partially_available") out.push("watch");
-  const tvWithSeasons = request.mediaType === "tv" && (request.seasons?.length ?? 0) > 0;
-  if (tvWithSeasons && !["deleting", "processing", "delete_failed"].includes(status)) out.push("addSeasons");
-  if (!["processing", "deleting", "delete_failed"].includes(status)) out.push("retry");
-  if (request.seerrMediaId && ["downloading", "failed", "approved", "sent_to_seer", "partially_available", "available", "unavailable", "deleted"].includes(status)) {
-    out.push("mark");
-  }
-  if (status === "deleting" || status === "delete_failed") out.push("retryDelete");
-  if (status === "failed" || status === "delete_failed") out.push("forget");
-  if (!["processing", "deleting"].includes(status)) out.push("delete");
-  return out;
-}
+export { availableActions, type RequestAction };
 
 const ICON: Record<RequestAction, React.ReactNode> = {
   open: <ListIcon className="h-5 w-5" />,

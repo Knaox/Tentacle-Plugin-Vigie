@@ -4,9 +4,9 @@ const UNITS = ["o", "Ko", "Mo", "Go", "To"];
 const UNITS_EN = ["B", "KB", "MB", "GB", "TB"];
 
 /** « 12,4 Go » / « 12.4 GB ». Base 1000, comme l'affichent Sonarr et Radarr. */
-export function formatBytes(bytes: number | null | undefined): string {
+/* `lang` : donné par le serveur de Vigie (vues déclaratives) ; le bundle lit celle de la page. */
+export function formatBytes(bytes: number | null | undefined, lang: string = getCurrentLanguage()): string {
   if (bytes == null || !Number.isFinite(bytes) || bytes <= 0) return "";
-  const lang = getCurrentLanguage();
   const units = lang.startsWith("fr") ? UNITS : UNITS_EN;
 
   let value = bytes;
@@ -24,9 +24,8 @@ export function formatBytes(bytes: number | null | undefined): string {
  * son estimation en permanence, afficher les secondes donnerait une fausse
  * impression de précision.
  */
-export function formatEta(seconds: number | null | undefined): string {
+export function formatEta(seconds: number | null | undefined, lang: string = getCurrentLanguage()): string {
   if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) return "";
-  const lang = getCurrentLanguage();
   const fr = lang.startsWith("fr");
 
   if (seconds < 60) return fr ? "< 1 min" : "< 1 min";

@@ -46,12 +46,25 @@ export function blockedPhrase(cause: string | undefined): RequestPhrase {
   return cause && key in causes ? { key: `seer:${key}`, tone: "warning" } : { key: "seer:dtStalled", tone: "warning" };
 }
 
-function arrivedOn(request: LocalRequest): string | null {
-  const when = Date.parse(request.completedAt ?? "");
-  return Number.isFinite(when) ? new Date(when).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : null;
+/**
+ * Les deux formats qu'une phrase emploie. Le bundle prend ceux de la page ; le
+ * serveur de Vigie (vues déclaratives) passe la langue et le fuseau du client.
+ */
+export interface PhraseFormat {
+  eta: (seconds: number | null | undefined) => string;
+  /** « 3 mars » ; `null` si la date est illisible. */
+  day: (iso: string) => string | null;
 }
 
-export function requestView(request: LocalRequest, progress?: ProgressItem): RequestView {
+const PAGE_FORMAT: PhraseFormat = {
+  eta: (seconds) => formatEta(seconds),
+  day: (iso) => {
+    const when = Date.parse(iso);
+    return Number.isFinite(when) ? new Date(when).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : null;
+  },
+};
+
+export function requestView(request: LocalRequest, progress?: ProgressItem, format: PhraseFormat = PAGE_FORMAT): RequestView {
   const status = stateFromRequest(request, progress);
   const download = progress?.download;
   const muted = (key: string, params?: Record<string, unknown>): RequestPhrase => ({ key, tone: "muted", params });
@@ -73,7 +86,7 @@ export function requestView(request: LocalRequest, progress?: ProgressItem): Req
       if (download?.stalled) return { status, detail: blockedPhrase(download.blockedCause) };
       // Le badge dit « En cours d'importation », la barre ce qui se range : rien à ajouter.
       if (download?.validating) return { status, detail: null };
-      const eta = formatEta(download?.etaSeconds);
+      const eta = format.eta(download?.etaSeconds);
       if (download && (download.stalledCount ?? 0) > 0) {
         return { status, detail: { key: "seer:stStalledSome", tone: "warning", params: { count: download.stalledCount } } };
       }
@@ -82,7 +95,7 @@ export function requestView(request: LocalRequest, progress?: ProgressItem): Req
       return { status, detail: null };
     }
     case "available": {
-      const date = arrivedOn(request);
+      const date = request.completedAt ? format.day(request.completedAt) : null;
       return { status, detail: date ? muted("seer:dtArrivedOn", { date }) : null };
     }
     case "failed":
