@@ -1,17 +1,8 @@
 import { useState, useCallback, useMemo } from "react";
 import type { DiscoverFilters, SortOption, SortOrder, TvStatus } from "../api/types";
 
-export const DEFAULT_FILTERS: DiscoverFilters = {
-  genres: [],
-  watchProviders: [],
-  yearFrom: null,
-  yearTo: null,
-  ratingMin: null,
-  originalLanguage: null,
-  tvStatus: [],
-  sortBy: "popularity",
-  sortOrder: "desc",
-};
+export { DEFAULT_FILTERS } from "../api/discover-query";
+import { DEFAULT_FILTERS } from "../api/discover-query";
 
 /** `initial` : le préréglage d'un parcours (genre, plateforme, tri…). */
 export function useDiscoverFilters(initial?: Partial<DiscoverFilters>) {
