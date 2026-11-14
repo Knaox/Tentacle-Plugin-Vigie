@@ -58,7 +58,8 @@ export function readNode(value: unknown, context: ViewReadContext, depth: number
       return {
         kind: "section",
         title: readLine(v.title, 80),
-        subtitle: readLine(v.subtitle, 200),
+        // Une phrase d'introduction entière (« Qui peut…, combien…, et qui… ») : 300.
+        subtitle: readLine(v.subtitle, 300),
         collapsed: typeof v.collapsed === "boolean" ? v.collapsed : null,
         actions: readActions(v.actions, 4, context),
         children: children(v.children),

@@ -44,4 +44,6 @@ test("les gestes passent par la porte de Vigie, avec leurs mots", () => {
   assert.ok(del.confirm?.fields.some((f) => f.key === "deleteFiles" && f.kind === "toggle"));
   assert.equal(list.items[0].progress?.etaSec, 600);
   assert.ok(list.select?.actions.every((a) => a.do.kind === "call" && a.do.path.startsWith("/views/act/requests/bulk-")));
+  // Le gabarit `{count}` reste dans le libellé : l'app y met le nombre d'éléments choisis.
+  assert.ok(list.select?.actions.every((a) => a.label.includes("{count}")));
 });

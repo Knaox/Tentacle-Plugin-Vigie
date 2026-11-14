@@ -56,10 +56,10 @@ export function requestsNodes(page: RequestsPageModel, t: Translate): ViewNode[]
         secretSet: false, value: page.search.value, options: [], min: null, max: null, step: null, debounceMs: 220, change: null },
     ] }] });
   }
-  const select = { actions: page.bulk.actions.map((a) => {
-    const label = a.id === "bulkDelete" ? t("action_delete") : t("action_retry");
-    return { ...action({ ...a, label }), do: callDo("POST", a.kind === "call" ? a.path : "", {}, a.id === "bulkDelete" ? "bulkDelete" : "bulkRetry") };
-  }) };
+  // Le libellé garde son gabarit `{count}` (« Supprimer ({count}) ») : l'app le remplit du nombre d'éléments choisis.
+  const select = { actions: page.bulk.actions.map((a) => (
+    { ...action(a), do: callDo("POST", a.kind === "call" ? a.path : "", {}, a.id === "bulkDelete" ? "bulkDelete" : "bulkRetry") }
+  )) };
   for (const section of page.sections) {
     nodes.push({
       kind: "section", title: section.title, subtitle: String(section.count), collapsed: null,
