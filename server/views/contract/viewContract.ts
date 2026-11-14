@@ -9,7 +9,7 @@
  *
  *   manifeste  "views": { "contract": 1, "pages": [{ "nav": "/music/requests",
  *                         "view": "/views/requests" }], "imageHosts": [], "generation": null }
- *   une vue    GET /api/plugins/<id><view>?<état…>&lang=fr&client=web&tz=…&screen=wide&contract=1
+ *   une vue    GET /api/plugins/<id><view>?<état…>&lang=fr&client=web&tz=…&screen=wide&contract=1&origin=…
  *              → ViewDocument (`viewContractNodes.ts`)
  *   un geste   <method> /api/plugins/<id><chemin rempli> → ViewActionResult
  *
@@ -37,10 +37,11 @@ export const VIEW_CONTRACT = 1;
 /**
  * Les paramètres que l'APP pose sur chaque requête de vue (jamais l'extension) :
  * `lang` (fr | en), `client` (web | desktop | mobile | tv), `tz` (fuseau IANA),
- * `screen` (phone | wide), `contract` (la version que l'app sait dessiner). Une
- * clé d'état de ce nom est ignorée.
+ * `screen` (phone | wide), `contract` (la version que l'app sait dessiner),
+ * `origin` (l'adresse du serveur Tentacle telle que l'app la joint : une adresse
+ * à copier, un webhook à donner). Une clé d'état de ce nom est ignorée.
  */
-export const VIEW_RESERVED_PARAMS = ["lang", "client", "tz", "screen", "contract"] as const;
+export const VIEW_RESERVED_PARAMS = ["lang", "client", "tz", "screen", "contract", "origin"] as const;
 
 /** L'en-tête de toute requête d'une vue : le serveur refuse qu'elle sorte de `/api/plugins/<id>/`. */
 export const VIEW_REQUEST_HEADER = "x-tentacle-view";

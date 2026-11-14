@@ -47,7 +47,7 @@ export function seasonsForm(pick: SeasonPickModel, id = "seasons"): ViewNode {
 export function seasonsDocument(pick: SeasonPickModel, more: ViewAction | null, state: Record<string, string>): ViewDocument {
   const body: ViewNode[] = [
     { kind: "list", total: pick.seasons.length, empty: null, more: null, select: null, items: pick.seasons.map((s) => ({
-      id: `season-${s.number}`, title: s.name, subtitle: s.detail, image: null, icon: null,
+      id: `season-${s.number}`, title: s.name, subtitle: s.detail, text: null, image: null, icon: null,
       badges: [stateBadge(s.state)].filter((b): b is NonNullable<typeof b> => b !== null), meta: [], logos: [], progress: null,
       subject: null, open: null, primary: null, actions: [], controls: [], detail: [] })) },
     seasonsForm(pick),
@@ -76,7 +76,7 @@ export function titleDocument(h: TitleHeaderModel, b: TitleBodyModel, pick: Seas
     text: `${b.nextEpisode.code} · ${b.nextEpisode.name} — ${b.nextEpisode.when}`, actions: [action(b.nextEpisode.open)] });
   if (b.seasons) body.push(section(b.seasons.title, [
     { kind: "list", total: b.seasons.items.length, empty: null, more: null, select: null, items: b.seasons.items.map((s) => ({
-      id: `season-${s.number}`, title: s.name, subtitle: s.detail, image: null, icon: null,
+      id: `season-${s.number}`, title: s.name, subtitle: s.detail, text: null, image: null, icon: null,
       badges: [stateBadge(s.state)].filter((x): x is NonNullable<typeof x> => x !== null), meta: [], logos: [], progress: null,
       // Les épisodes de la saison, en feuille (l'accordéon du bundle, chargé au dépliage).
       subject: null, primary: null, actions: [], controls: [], detail: [],

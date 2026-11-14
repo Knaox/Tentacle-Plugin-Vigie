@@ -81,7 +81,7 @@ export function readField(value: unknown, context: ViewReadContext, inline = fal
     key,
     kind,
     label,
-    hint: readLine(value.hint, 200),
+    hint: readLine(value.hint, 300),
     placeholder: readLine(value.placeholder, 120),
     required: value.required === true,
     value: readFieldValue(kind, value.value, options),

@@ -47,7 +47,7 @@ export function seasonEpisodesDocument(
     const status = badge(stateBadge(episodeStatus(states ?? undefined, season, ep.episodeNumber, ep.airDate), ctx.platform, t));
     return {
       id: `e${ep.episodeNumber}`, title: `${ep.episodeNumber}. ${ep.name || t("episodeFallback", { number: ep.episodeNumber })}`,
-      subtitle: date, image: image(ep.stillPath ? `https://image.tmdb.org/t/p/w300${ep.stillPath}` : null, null), icon: null,
+      subtitle: date, text: null, image: image(ep.stillPath ? `https://image.tmdb.org/t/p/w300${ep.stillPath}` : null, null), icon: null,
       badges: [status, soon && !status ? { label: soon, tone: "info" as const } : null].filter((b): b is NonNullable<typeof b> => b !== null),
       meta: [], logos: [], progress: null, subject: null, open: null, primary: null, actions: [], controls: [], detail: [],
     };

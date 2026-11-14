@@ -62,6 +62,7 @@ export function readListItem(
     id,
     title,
     subtitle: readLine(value.subtitle, 200),
+    text: readParagraphs(value.text, 600),
     image: readImage(value.image, context),
     icon: readIcon(value.icon),
     badges: readBadges(value.badges),

@@ -40,7 +40,7 @@ export function profilesNodes(config: PluginConfig, options: ArrOptions | null, 
         kind: "list", total: profiles.length, more: null, select: null,
         empty: { icon: null, title: t("admProfilesEmptyTitle"), text: t("profilesEmpty"), action: null },
         items: profiles.map((p) => ({
-          id: `profile-${p.id}`.slice(0, 80), title: p.name || t("admProfileUnnamed"), subtitle: t(TARGET_KEY[p.targetMediaType ?? "all"]), image: null, icon: "settings" as const,
+          id: `profile-${p.id}`.slice(0, 80), title: p.name || t("admProfileUnnamed"), subtitle: t(TARGET_KEY[p.targetMediaType ?? "all"]), text: null, image: null, icon: "settings" as const,
           badges: p.isDefault ? [{ label: t("profileDefault"), tone: "info" as const }] : [],
           meta: [
             ...(usesRadarr(p.targetMediaType) ? [line("Radarr", radarr, p.radarrServerId, p.radarrProfileId, p.radarrRootFolder)] : []),

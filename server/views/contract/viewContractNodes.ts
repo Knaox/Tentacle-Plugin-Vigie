@@ -24,6 +24,8 @@ export interface ViewListItem {
   id: string;
   title: string;
   subtitle: string | null;
+  /** Une phrase sous la ligne (où en est la demande, ce qui l'attend), en paragraphes. */
+  text: string | null;
   image: ViewImage | null;
   icon: ViewIcon | null;
   badges: ViewBadge[];

@@ -23,7 +23,7 @@ function row(r: RequestRowModel): ViewListItem {
   const [open, ...rest] = r.menu;
   const meta = [r.requested, r.detail?.text, r.gaps, r.error, r.nextRelease?.label].filter((x): x is string => Boolean(x));
   return {
-    id: r.id, title: r.title, subtitle: r.subtitle, image: image(r.posterUrl, r.title), icon: null,
+    id: r.id, title: r.title, subtitle: r.subtitle, text: null, image: image(r.posterUrl, r.title), icon: null,
     badges: [stateBadge(r.state), ...(r.detail ? [{ label: r.detail.text, tone: tone(r.detail.tone) }] : [])].filter((b): b is NonNullable<typeof b> => b !== null).slice(0, 4),
     meta, logos: [], progress: progress(r.progress),
     subject: null,
@@ -73,7 +73,7 @@ export function requestsNodes(page: RequestsPageModel, t: Translate): ViewNode[]
       ...(q.unreachable ? [{ kind: "notice" as const, tone: "warning" as const, title: null, text: q.unreachable, actions: [] }] : []),
       { kind: "list", total: q.items.length, more: null, select: null,
         empty: q.empty ? { icon: null, title: q.empty, text: null, action: null } : null,
-        items: q.items.map((i): ViewListItem => ({ id: i.id, title: i.title, subtitle: i.detail, image: null, icon: null, badges: [], meta: [],
+        items: q.items.map((i): ViewListItem => ({ id: i.id, title: i.title, subtitle: i.detail, text: null, image: null, icon: null, badges: [], meta: [],
           logos: [], progress: progress(i.progress), subject: null, open: null, primary: null, actions: [], controls: [], detail: [] })) },
     ] });
   }

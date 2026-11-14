@@ -53,7 +53,9 @@ function readConfirm(value: unknown, context: ViewReadContext): ViewConfirm | nu
   if (!isRecord(value)) return undefined;
   const title = readLine(value.title, 80);
   const confirm = readLine(value.confirm, 40);
-  const fields = value.fields === undefined ? [] : readFieldsAll(value.fields, 8, CONFIRM_KINDS, context);
+  // Une liste vide vaut l'absence : une confirmation sans champ.
+  const empty = value.fields === undefined || (Array.isArray(value.fields) && value.fields.length === 0);
+  const fields = empty ? [] : readFieldsAll(value.fields, 8, CONFIRM_KINDS, context);
   if (!title || !confirm || !fields) return undefined;
   return { title, text: readParagraphs(value.text, 400), confirm, fields };
 }

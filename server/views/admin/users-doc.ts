@@ -56,13 +56,13 @@ export function usersNodes(o: UsersOverview, filter: UserFilter, query: string, 
   if (o.attention.gone.length > 0 || o.attention.orphanSeerr.length > 0) {
     nodes.push({ kind: "section", title: t("admAttentionTitle"), subtitle: null, collapsed: null, actions: [], children: [
       { kind: "list", total: null, empty: null, more: null, select: null, items: [
-        ...o.attention.gone.map((g) => ({ id: `gone-${g.jellyfinUserId}`, title: g.username, subtitle: t("admGoneTitle"), image: null, icon: "user" as const,
+        ...o.attention.gone.map((g) => ({ id: `gone-${g.jellyfinUserId}`, title: g.username, subtitle: t("admGoneTitle"), text: null, image: null, icon: "user" as const,
           badges: [], meta: [t("admGoneRequests", { count: g.activeRequests })], logos: [], progress: null, subject: null, open: null, primary: null, controls: [], detail: [],
           actions: [
             call("forget", t("admForget"), "DELETE", `/admin/users/${enc(g.jellyfinUserId)}`, "forgetUser", "quiet", ask(t("admForgetConfirmTitle"), t("admForgetConfirmBody"), t("admForget")), { name: g.username }),
             ...(g.seerr ? [call("deleteSeerr", t("admDeleteSeerr"), "DELETE", `/admin/seerr-users/${g.seerr.id}`, "deleteSeerr", "danger", ask(t("admDeleteSeerrConfirmTitle"), t("admDeleteSeerrConfirmBody"), t("admDeleteSeerr")), { name: g.seerr.name })] : []),
           ] })),
-        ...o.attention.orphanSeerr.map((s) => ({ id: `orphan-${s.id}`, title: s.name, subtitle: s.email, image: null, icon: "user" as const,
+        ...o.attention.orphanSeerr.map((s) => ({ id: `orphan-${s.id}`, title: s.name, subtitle: s.email, text: null, image: null, icon: "user" as const,
           badges: s.placeholder ? [{ label: t("admOrphanPlaceholder"), tone: "neutral" as const }] : [], meta: [t("admOrphansTitle")], logos: [], progress: null,
           subject: null, open: null, primary: null, controls: [], detail: [],
           actions: [call("deleteSeerr", t("admDeleteSeerr"), "DELETE", `/admin/seerr-users/${s.id}`, "deleteSeerr", "danger", ask(t("admDeleteSeerrConfirmTitle"), t("admDeleteSeerrConfirmBody"), t("admDeleteSeerr")), { name: s.name })] })),

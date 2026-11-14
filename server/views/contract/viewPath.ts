@@ -105,8 +105,14 @@ export function isUnderPluginRoot(pluginId: string, url: string): boolean {
     .every((segment) => segment !== "" && segment !== "." && segment !== ".." && !/%2e|%2f|%5c|\\/i.test(segment));
 }
 
-const IMAGE_PATH = /^\/[A-Za-z0-9_\-/.]{1,300}(\?[A-Za-z0-9_\-.=&%]{1,200})?$/;
+const IMAGE_PATH = /^\/[A-Za-z0-9_\-/.%~!'()*]{1,300}(\?[A-Za-z0-9_\-.=&%~!'()*+]{1,200})?$/;
 const HTTPS_IMAGE = /^https:\/\/([A-Za-z0-9.-]{1,100})(\/[^\s"'<>\\^`{|}]{0,400})?$/;
+/** Un segment de point, en clair ou encodé (`%2e` : un analyseur d'adresse le lit comme `.`). */
+const DOT_SEGMENTS = new Set([".", "..", "%2e", ".%2e", "%2e.", "%2e%2e"]);
+
+/** Un segment d'image sûr : non vide, jamais un point de remontée, ni un séparateur encodé, `%` suivi de deux chiffres hexadécimaux. */
+const safeImageSegment = (segment: string): boolean =>
+  segment !== "" && !DOT_SEGMENTS.has(segment.toLowerCase()) && !/%(2f|5c)/i.test(segment) && !/%(?![0-9a-f]{2})/i.test(segment);
 
 /** Une image servie par l'extension (chemin relatif) ou par un hôte déclaré (`https`). */
 export function readImageSource(
@@ -117,8 +123,7 @@ export function readImageSource(
   if (typeof value !== "string") return null;
   if (value.startsWith("/")) {
     const path = value.split("?")[0] ?? "";
-    const segments = path.slice(1).split("/");
-    const safe = IMAGE_PATH.test(value) && segments.every((segment) => segment !== "" && segment !== "." && segment !== "..");
+    const safe = IMAGE_PATH.test(value) && path.slice(1).split("/").every(safeImageSegment);
     return safe ? { url: `${pluginRoot(pluginId)}${value}`, auth: true } : null;
   }
   const match = HTTPS_IMAGE.exec(value);
