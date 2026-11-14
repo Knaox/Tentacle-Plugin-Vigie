@@ -16644,7 +16644,7 @@ async function loadTitleContext(fetch2) {
 
 // server/views/contract/viewContract.ts
 var VIEW_CONTRACT = 1;
-var VIEW_RESERVED_PARAMS = ["lang", "client", "tz", "screen", "contract"];
+var VIEW_RESERVED_PARAMS = ["lang", "client", "tz", "screen", "contract", "origin"];
 
 // server/views/schema/build.ts
 function image(url, alt = null) {
@@ -17216,6 +17216,7 @@ function row(r) {
     id: r.id,
     title: r.title,
     subtitle: r.subtitle,
+    text: null,
     image: image(r.posterUrl, r.title),
     icon: null,
     badges: [stateBadge2(r.state), ...r.detail ? [{ label: r.detail.text, tone: tone(r.detail.tone) }] : []].filter((b) => b !== null).slice(0, 4),
@@ -17324,6 +17325,7 @@ function requestsNodes(page, t) {
           id: i.id,
           title: i.title,
           subtitle: i.detail,
+          text: null,
           image: null,
           icon: null,
           badges: [],
@@ -17547,6 +17549,7 @@ function seasonsDocument(pick, more, state3) {
       id: `season-${s.number}`,
       title: s.name,
       subtitle: s.detail,
+      text: null,
       image: null,
       icon: null,
       badges: [stateBadge2(s.state)].filter((b) => b !== null),
@@ -17609,6 +17612,7 @@ function titleDocument(h, b, pick, state3) {
       id: `season-${s.number}`,
       title: s.name,
       subtitle: s.detail,
+      text: null,
       image: null,
       icon: null,
       badges: [stateBadge2(s.state)].filter((x) => x !== null),
@@ -18157,6 +18161,7 @@ function seasonEpisodesDocument(tmdbId, season, name, episodes, states, airTimes
       id: `e${ep.episodeNumber}`,
       title: `${ep.episodeNumber}. ${ep.name || t("episodeFallback", { number: ep.episodeNumber })}`,
       subtitle: date,
+      text: null,
       image: image(ep.stillPath ? `https://image.tmdb.org/t/p/w300${ep.stillPath}` : null, null),
       icon: null,
       badges: [status, soon && !status ? { label: soon, tone: "info" } : null].filter((b) => b !== null),
@@ -18631,6 +18636,7 @@ function profilesNodes(config, options, t) {
           id: `profile-${p.id}`.slice(0, 80),
           title: p.name || t("admProfileUnnamed"),
           subtitle: t(TARGET_KEY[p.targetMediaType ?? "all"]),
+          text: null,
           image: null,
           icon: "settings",
           badges: p.isDefault ? [{ label: t("profileDefault"), tone: "info" }] : [],
@@ -18850,6 +18856,7 @@ function usersNodes(o, filter, query, t) {
           id: `gone-${g.jellyfinUserId}`,
           title: g.username,
           subtitle: t("admGoneTitle"),
+          text: null,
           image: null,
           icon: "user",
           badges: [],
@@ -18870,6 +18877,7 @@ function usersNodes(o, filter, query, t) {
           id: `orphan-${s.id}`,
           title: s.name,
           subtitle: s.email,
+          text: null,
           image: null,
           icon: "user",
           badges: s.placeholder ? [{ label: t("admOrphanPlaceholder"), tone: "neutral" }] : [],
