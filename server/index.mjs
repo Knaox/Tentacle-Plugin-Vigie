@@ -17297,10 +17297,7 @@ function requestsNodes(page, t) {
       }
     ] }] });
   }
-  const select2 = { actions: page.bulk.actions.map((a) => {
-    const label = a.id === "bulkDelete" ? t("action_delete") : t("action_retry");
-    return { ...action({ ...a, label }), do: callDo("POST", a.kind === "call" ? a.path : "", {}, a.id === "bulkDelete" ? "bulkDelete" : "bulkRetry") };
-  }) };
+  const select2 = { actions: page.bulk.actions.map((a) => ({ ...action(a), do: callDo("POST", a.kind === "call" ? a.path : "", {}, a.id === "bulkDelete" ? "bulkDelete" : "bulkRetry") })) };
   for (const section3 of page.sections) {
     nodes.push({
       kind: "section",
