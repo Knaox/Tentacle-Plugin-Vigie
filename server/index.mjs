@@ -16884,10 +16884,11 @@ function catalogNodes(page) {
   if (page.count) nodes.push({ kind: "text", text: page.count, style: "caption", tone: "neutral", clamp: null });
   nodes.push({
     kind: "tabs",
+    sticky: false,
     param: "type",
     style: "segmented",
     selected: page.types.find((t) => t.selected)?.value ?? null,
-    tabs: page.types.map((t) => ({ value: t.value, label: t.label, badge: null }))
+    tabs: page.types.map((t) => ({ value: t.value, label: t.label, badge: null, icon: null }))
   });
   nodes.push({ kind: "filters", live: false, resultCount: page.total, sections: filterSections(page.filters) });
   if (page.pills.length > 0) {
@@ -17028,18 +17029,20 @@ function calendarNodes(page, anchor) {
   const nodes = [
     {
       kind: "tabs",
+      sticky: false,
       param: "scope",
       style: "segmented",
       selected: page.scope.options.find((o) => o.selected)?.value ?? null,
-      tabs: page.scope.options.map((o) => ({ value: o.value, label: o.label, badge: null }))
+      tabs: page.scope.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null }))
     },
     { kind: "text", text: page.scope.hint, style: "caption", tone: "neutral", clamp: null },
     {
       kind: "tabs",
+      sticky: false,
       param: "layout",
       style: "segmented",
       selected: page.layout.options.find((o) => o.selected)?.value ?? null,
-      tabs: page.layout.options.map((o) => ({ value: o.value, label: o.label, badge: null }))
+      tabs: page.layout.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null }))
     },
     { kind: "filters", live: false, resultCount: null, sections: filterSections(page.filters) }
   ];
@@ -17078,6 +17081,7 @@ function discoverNodes(sections) {
       case "hero":
         return { kind: "carousel", slides: s.slides.map((slide) => ({
           id: slide.key,
+          eyebrow: s.eyebrow,
           title: slide.name,
           subtitle: slide.meta,
           text: slide.overview,
@@ -17196,6 +17200,7 @@ function discoverNodes(sections) {
 }
 
 // server/views/schema/hub-doc.ts
+var TAB_ICONS = { discover: "compass", catalog: "layers", requests: "list", calendar: "calendar" };
 function hubDocument(header, shown, state3, body, refreshMs, open = null) {
   const top = [
     // La recherche AVANT les onglets, comme `HubHeader`.
@@ -17215,12 +17220,19 @@ function hubDocument(header, shown, state3, body, refreshMs, open = null) {
       debounceMs: 220,
       change: null
     }] }] },
+    // Accrochés sous la barre du haut au défilement (`HubHeader` : `sticky top-0`), chacun à son icône.
     {
       kind: "tabs",
+      sticky: true,
       param: header.tabParam,
       style: "tabs",
       selected: shown === "search" ? null : shown,
-      tabs: header.tabs.map((t) => ({ value: t.value, label: t.label, badge: t.badge ? { label: t.badge, tone: "info" } : null }))
+      tabs: header.tabs.map((t) => ({
+        value: t.value,
+        label: t.label,
+        icon: TAB_ICONS[t.value] ?? null,
+        badge: t.badge ? { label: t.badge, tone: "info" } : null
+      }))
     }
   ];
   return {
@@ -17269,10 +17281,11 @@ function requestsNodes(page, t) {
   if (page.scope) {
     nodes.push({
       kind: "tabs",
+      sticky: false,
       param: "scope",
       style: "segmented",
       selected: page.scope.value,
-      tabs: page.scope.options.map((o) => ({ value: o.value, label: o.label, badge: null }))
+      tabs: page.scope.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null }))
     });
   }
   if (page.filters.length > 0) {
@@ -17557,10 +17570,11 @@ function personDocument(p, state3) {
   body.push(section2(`${p.filmography.title} (${p.filmography.count})`, [
     {
       kind: "tabs",
+      sticky: false,
       param: p.filmography.filter.param,
       style: "segmented",
       selected: p.filmography.filter.options.find((o) => o.selected)?.value ?? null,
-      tabs: p.filmography.filter.options.map((o) => ({ value: o.value, label: o.label, badge: null }))
+      tabs: p.filmography.filter.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null }))
     },
     posterGrid(p.filmography.cards, false)
   ]));
@@ -18934,10 +18948,11 @@ function usersNodes(o, filter, query, t) {
   nodes.push(
     {
       kind: "tabs",
+      sticky: false,
       param: "users",
       style: "segmented",
       selected: filter,
-      tabs: USER_FILTERS.map((f) => ({ value: f, label: t(`admFilter${f[0].toUpperCase()}${f.slice(1)}${f === "unlinked" ? "Short" : ""}`), badge: { label: String(counts[f]), tone: "neutral" } }))
+      tabs: USER_FILTERS.map((f) => ({ value: f, label: t(`admFilter${f[0].toUpperCase()}${f.slice(1)}${f === "unlinked" ? "Short" : ""}`), badge: { label: String(counts[f]), tone: "neutral" }, icon: null }))
     },
     { kind: "filters", live: true, resultCount: shown.length, sections: [{ title: null, summary: null, collapsed: false, fields: [{
       key: "uq",
@@ -19080,10 +19095,10 @@ async function adminView(app, request, ctx, config) {
         open: null,
         actions: []
       },
-      { kind: "tabs", param: "tab", style: "segmented", selected: tab2, tabs: [
-        { value: "settings", label: t("admTabSettings"), badge: null },
-        { value: "users", label: t("admTabUsers"), badge: null },
-        { value: "profiles", label: t("admTabProfiles"), badge: null }
+      { kind: "tabs", sticky: false, param: "tab", style: "segmented", selected: tab2, tabs: [
+        { value: "settings", label: t("admTabSettings"), badge: null, icon: null },
+        { value: "users", label: t("admTabUsers"), badge: null, icon: null },
+        { value: "profiles", label: t("admTabProfiles"), badge: null, icon: null }
       ] },
       ...body
     ]
