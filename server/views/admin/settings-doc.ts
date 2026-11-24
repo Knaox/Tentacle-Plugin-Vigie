@@ -48,7 +48,7 @@ export function settingsNodes(config: PluginConfig, health: AdminHealth | null, 
     field({ key, kind: "toggle", label, hint, value: config[key] === true });
   const configured = Boolean(config.url && config.apiKey);
   const nodes: ViewNode[] = [
-    { kind: "section", title: t("admGroupConnection"), subtitle: t("admArrHint"), collapsed: null, actions: [], children: [
+    { kind: "section", icon: null, title: t("admGroupConnection"), subtitle: t("admArrHint"), collapsed: null, actions: [], children: [
       { kind: "facts", rows: [
         { label: "Jellyseerr", value: !configured ? t("admConnectionNotSet") : health?.ok ? t("admVersion", { version: health.version ?? "" }) : t("statusError"),
           tone: !configured ? "neutral" : health?.ok ? "success" : "danger" },
@@ -65,14 +65,14 @@ export function settingsNodes(config: PluginConfig, health: AdminHealth | null, 
         field({ key: "apiKey", kind: "secret", label: t("apiKeyLabel"), required: !config.apiKey, value: null, secretSet: Boolean(config.apiKey) }),
       ], submit: { ...save("connection", t("save")), tone: "primary" } },
     ] },
-    { kind: "section", title: t("admDisplayTitle"), subtitle: null, collapsed: null, actions: [], children: [
+    { kind: "section", icon: null, title: t("admDisplayTitle"), subtitle: null, collapsed: null, actions: [], children: [
       { kind: "form", id: "display", secondary: [], submit: { ...save("labels", t("save")), tone: "secondary" }, fields: [
         toggle("enabled", t("toggleEnabled"), t("toggleEnabledDesc")),
         field({ key: "navLabelFr", kind: "text", label: `${t("admNavLabel")} (FR)`, value: labels.fr ?? "" }),
         field({ key: "navLabelEn", kind: "text", label: `${t("admNavLabel")} (EN)`, value: labels.en ?? "" }),
       ] },
     ] },
-    { kind: "section", title: t("admRequestsTitle"), subtitle: null, collapsed: null, actions: [], children: [
+    { kind: "section", icon: null, title: t("admRequestsTitle"), subtitle: null, collapsed: null, actions: [], children: [
       { kind: "form", id: "requests", secondary: [], submit: { ...save("requests", t("save")), tone: "secondary" }, fields: [
         toggle("autoApprove", t("toggleAutoApprove"), t("toggleAutoApproveDesc")),
         toggle("allowMaskedRequests", t("toggleMaskedRequests"), t("toggleMaskedRequestsDesc")),

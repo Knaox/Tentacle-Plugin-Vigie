@@ -35,7 +35,7 @@ export function profilesNodes(config: PluginConfig, options: ArrOptions | null, 
   };
   return [
     ...(options ? [] : [{ kind: "notice" as const, tone: "warning" as const, title: null, text: t("admProfileOptionsError"), actions: [] }]),
-    { kind: "section", title: t("profilesTitle"), subtitle: t("admProfilesDesc"), collapsed: null,
+    { kind: "section", icon: null, title: t("profilesTitle"), subtitle: t("admProfilesDesc"), collapsed: null,
       actions: [sheet("add", t("profileAdd"), { id: "new" }, "primary")], children: [{
         kind: "list", thumb: "square", total: profiles.length, more: null, select: null,
         empty: { icon: null, title: t("admProfilesEmptyTitle"), text: t("profilesEmpty"), action: null },

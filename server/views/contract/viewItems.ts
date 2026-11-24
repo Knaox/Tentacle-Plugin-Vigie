@@ -83,7 +83,8 @@ function readBand(value: unknown): ViewBand | null {
   const label = readLine(value.label, 30);
   if (!label) return null;
   const number = readNumber(value.value);
-  return { label, tone: readTone(value.tone), value: number === null ? null : Math.min(1, Math.max(0, number)) };
+  const ratio = number === null ? null : Math.min(1, Math.max(0, number));
+  return { label, tone: readTone(value.tone), value: ratio, icon: readIcon(value.icon) };
 }
 
 export function readGridItem(value: unknown, context: ViewReadContext): ViewGridItem | null {

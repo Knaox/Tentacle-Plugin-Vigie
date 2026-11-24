@@ -76,16 +76,16 @@ export function searchNodes(page: SearchPageModel): ViewNode[] {
       meta: [p.department ?? ""].filter(Boolean), text: null, badges: [], logos: [], subject: null, open: action(p.open), actions: [action(page.top.more)] });
     if (page.top.works.length > 0) nodes.push(posterGrid(page.top.works, true));
   }
-  if (page.facets) nodes.push({ kind: "section", title: page.facets.label, subtitle: null, collapsed: null, actions: [], children: [{
+  if (page.facets) nodes.push({ kind: "section", icon: null, title: page.facets.label, subtitle: null, collapsed: null, actions: [], children: [{
     kind: "grid", layout: "square", row: true, total: null, empty: null, more: null, select: null, seeAll: null,
     items: page.facets.items.map((f) => ({ id: f.open.id, title: f.label, subtitle: null, image: image(f.logoUrl, f.label), badges: [], band: null,
       lines: [], logos: [], progress: null, rating: null, subject: null, open: action(f.open), primary: null, actions: [] })) }] });
-  if (page.people) nodes.push({ kind: "section", title: page.people.title, subtitle: null, collapsed: null, actions: [], children: [{
+  if (page.people) nodes.push({ kind: "section", icon: null, title: page.people.title, subtitle: null, collapsed: null, actions: [], children: [{
     kind: "grid", layout: "round", row: true, total: null, empty: null, more: null, select: null, seeAll: null,
     items: page.people.items.map((p) => ({ id: `person-${p.id}`, title: p.name, subtitle: p.department, image: image(p.imageUrl, p.name),
       badges: [], band: null, lines: p.knownFor.slice(0, 2), logos: [], progress: null, rating: null, subject: null, open: action(p.open), primary: null, actions: [] })) }] });
   for (const group of [page.movies, page.series]) {
-    if (group) nodes.push({ kind: "section", title: group.title, subtitle: null, collapsed: null, actions: [], children: [posterGrid(group.cards, false)] });
+    if (group) nodes.push({ kind: "section", icon: null, title: group.title, subtitle: null, collapsed: null, actions: [], children: [posterGrid(group.cards, false)] });
   }
   if (page.more) nodes.push({ kind: "actions", style: "buttons", items: [stateAction("more", page.more.label, page.more.params, "secondary")] });
   if (page.empty) nodes.push({ kind: "empty", empty: empty(page.empty)! });

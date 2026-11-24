@@ -67,6 +67,7 @@ export function readNode(value: unknown, context: ViewReadContext, depth: number
         collapsed: typeof v.collapsed === "boolean" ? v.collapsed : null,
         actions: readActions(v.actions, 4, context),
         children: children(v.children),
+        icon: readIcon(v.icon),
       };
     case "columns": {
       const nodes = children(v.children).slice(0, 4);

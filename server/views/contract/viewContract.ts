@@ -57,8 +57,8 @@ export const VIEW_ICONS = [
   "alert", "bell", "calendar", "check", "chevron-right", "clock", "copy", "edit", "external", "eye", "eye-off",
   "film", "filter", "folder", "heart", "info", "key", "link", "list", "lock", "music", "pause", "play", "plus",
   "refresh", "search", "server", "settings", "star", "trash", "tv", "user", "users", "x",
-  // Ajouts additifs (24/11) : les onglets d'un hub (découvrir, catalogue).
-  "compass", "layers",
+  // Ajouts additifs (24/11) : les onglets d'un hub (découvrir, catalogue), le titre d'une section (demandes).
+  "compass", "layers", "inbox",
 ] as const;
 export type ViewIcon = (typeof VIEW_ICONS)[number];
 

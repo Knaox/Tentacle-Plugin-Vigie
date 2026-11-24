@@ -15,7 +15,7 @@ const doc = (title: string, subtitle: string | null, state: Record<string, strin
   ({ contract: VIEW_CONTRACT, open: null, title, subtitle, state, refreshMs, toolbar: [], body });
 
 const section = (title: string, children: ViewNode[], subtitle: string | null = null): ViewNode =>
-  ({ kind: "section", title, subtitle, collapsed: null, actions: [], children });
+  ({ kind: "section", icon: null, title, subtitle, collapsed: null, actions: [], children });
 
 /** Un titre caché par le contrôle parental : rien qui le nomme. */
 export function restrictedDocument(title: string, text: string): ViewDocument {

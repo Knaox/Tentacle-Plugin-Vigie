@@ -35,7 +35,7 @@ export function usersNodes(o: UsersOverview, filter: UserFilter, query: string, 
   const missing = o.attention.missingSeerr.length;
   const counts = filterCounts(o.users);
   const nodes: ViewNode[] = [
-    { kind: "section", title: t("admSyncTitle"), subtitle: t("admSyncDesc"), collapsed: null, actions: [
+    { kind: "section", icon: null, title: t("admSyncTitle"), subtitle: t("admSyncDesc"), collapsed: null, actions: [
       call("sync", t("admSyncNow"), "POST", "/admin/users/sync", "sync", "primary", null, { importMissing: false }),
       ...(missing > 0 && !o.sync.seerrError ? [call("import", t("admImportMissing", { count: missing }), "POST", "/admin/users/sync", "import", "secondary",
         ask(t("admImportConfirmTitle"), o.attention.missingSeerr.map((m) => m.username).join(", ").slice(0, 300), t("admImportMissing", { count: missing }).slice(0, 40)), { importMissing: true })] : []),
@@ -54,7 +54,7 @@ export function usersNodes(o: UsersOverview, filter: UserFilter, query: string, 
     ] },
   ];
   if (o.attention.gone.length > 0 || o.attention.orphanSeerr.length > 0) {
-    nodes.push({ kind: "section", title: t("admAttentionTitle"), subtitle: null, collapsed: null, actions: [], children: [
+    nodes.push({ kind: "section", icon: null, title: t("admAttentionTitle"), subtitle: null, collapsed: null, actions: [], children: [
       { kind: "list", thumb: "square", total: null, empty: null, more: null, select: null, items: [
         ...o.attention.gone.map((g) => ({ id: `gone-${g.jellyfinUserId}`, title: g.username, subtitle: t("admGoneTitle"), text: null, image: null, icon: "user" as const,
           badges: [], meta: [t("admGoneRequests", { count: g.activeRequests })], logos: [], progress: null, subject: null, open: null, primary: null, controls: [], detail: [],

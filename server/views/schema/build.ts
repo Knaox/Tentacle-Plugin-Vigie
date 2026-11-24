@@ -10,7 +10,7 @@
  * contrat (`contract/`, copie de Tentacle).
  */
 
-import type { ViewAction, ViewActionTone, ViewBadge, ViewDo, ViewField, ViewImage, ViewProgress, ViewTone, ViewValue } from "../contract/viewContract";
+import type { ViewAction, ViewActionTone, ViewBadge, ViewDo, ViewField, ViewIcon, ViewImage, ViewProgress, ViewTone, ViewValue } from "../contract/viewContract";
 import type { ViewBand, ViewEmpty } from "../contract/viewContractNodes";
 import type { ActionModel, ActionStyle, ConfirmModel, EmptyModel, FieldModel, ProgressModel, StateBadgeModel, Tone, TitleRef } from "../model";
 
@@ -37,8 +37,14 @@ export function stateBadge(state: StateBadgeModel | null, short = false): ViewBa
   return { label: state.percent != null ? `${label} · ${state.percent} %` : label, tone: STATE_TONE[state.state] };
 }
 
+/** L'icône du bandeau d'une affiche (`StateBadge`, variante `band`), dans la liste fermée du contrat. */
+const STATE_ICON: Record<StateBadgeModel["state"], ViewIcon | null> = {
+  requested: "clock", downloading: null, importing: "inbox", stalled: "alert", available: "check", partial: null,
+};
+
 export function stateBand(state: StateBadgeModel | null): ViewBand | null {
-  return state ? { label: state.shortLabel, tone: STATE_TONE[state.state], value: state.percent != null ? state.percent / 100 : null } : null;
+  return state ? { label: state.shortLabel, tone: STATE_TONE[state.state], icon: STATE_ICON[state.state],
+    value: state.percent != null ? state.percent / 100 : null } : null;
 }
 
 export function progress(p: ProgressModel | null): ViewProgress | null {

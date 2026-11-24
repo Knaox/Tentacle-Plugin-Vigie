@@ -54,6 +54,8 @@ export interface ViewBand {
   label: string;
   tone: ViewTone;
   value: number | null;
+  /** L'icône devant le libellé (« ⏱ Demandé »), sinon rien. */
+  icon: ViewIcon | null;
 }
 
 /**
@@ -175,7 +177,8 @@ export type ViewTextStyle = "body" | "caption" | "title" | "heading";
 /** Les nœuds d'une vue — liste FERMÉE (`kind`). */
 export type ViewNode =
   | { kind: "text"; text: string; style: ViewTextStyle; tone: ViewTone; clamp: number | null }
-  | { kind: "section"; title: string | null; subtitle: string | null; collapsed: boolean | null; actions: ViewAction[]; children: ViewNode[] }
+  /** `icon` : l'icône devant le titre de la section, sinon rien. */
+  | { kind: "section"; title: string | null; subtitle: string | null; collapsed: boolean | null; actions: ViewAction[]; children: ViewNode[]; icon: ViewIcon | null }
   | { kind: "columns"; children: ViewNode[] }
   | { kind: "header"; title: string; subtitle: string | null; image: ViewImage | null; backdrop: ViewImage | null; meta: string[]; text: string | null; badges: ViewBadge[]; logos: ViewLogo[]; subject: ViewTitleKey | null; open: ViewAction | null; actions: ViewAction[] }
   /** `sticky` : la barre reste accrochée en haut de la page au défilement (faux par défaut). */

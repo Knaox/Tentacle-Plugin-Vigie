@@ -11,8 +11,8 @@ import type { ViewIcon } from "../contract/viewContract";
 /** Les quatre entrées du catalogue en TUILES à icône (`CatalogEntrances`) : films, séries, animés, filtres. */
 const ENTRANCE_ICONS: Record<string, ViewIcon> = { movies: "film", tv: "tv", anime: "star", filters: "filter" };
 
-function section(title: string, subtitle: string | null, children: ViewNode[]): ViewNode {
-  return { kind: "section", title, subtitle, collapsed: null, actions: [], children };
+function section(title: string, subtitle: string | null, children: ViewNode[], icon: ViewIcon | null = null): ViewNode {
+  return { kind: "section", icon, title, subtitle, collapsed: null, actions: [], children };
 }
 
 export function discoverNodes(sections: readonly DiscoverSection[]): ViewNode[] {
@@ -38,7 +38,7 @@ export function discoverNodes(sections: readonly DiscoverSection[]): ViewNode[] 
           band: stateBand(tile.state), lines: tile.gaps ? [tile.gaps] : [], logos: [], progress: null, rating: null,
           subject: null, open: action(tile.open), primary: null, actions: [],
         }));
-        return section(strip.title, strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(strip.seeAll) }]);
+        return section(strip.title, strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(strip.seeAll) }], "inbox");
       }
       case "week": {
         const items: ViewGridItem[] = s.strip.cards.map((card) => ({
@@ -48,7 +48,7 @@ export function discoverNodes(sections: readonly DiscoverSection[]): ViewNode[] 
           subject: card.open.kind === "view" ? card.open.view.params?.title ?? null : null,
           open: action(card.open), primary: null, actions: [],
         }));
-        return section(s.strip.title, s.strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(s.strip.seeAll) }]);
+        return section(s.strip.title, s.strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(s.strip.seeAll) }], "calendar");
       }
       case "rail":
         return section(s.title, null, [posterGrid(s.cards, true, s.seeAll)]);

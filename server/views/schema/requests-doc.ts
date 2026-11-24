@@ -66,14 +66,14 @@ export function requestsNodes(page: RequestsPageModel, t: Translate): ViewNode[]
   )) };
   for (const section of page.sections) {
     nodes.push({
-      kind: "section", title: section.title, subtitle: String(section.count), collapsed: null,
+      kind: "section", icon: null, title: section.title, subtitle: String(section.count), collapsed: null,
       actions: section.collapsed ? [stateAction("archived", section.collapsed.label, { archived: "1" }, "secondary")] : [],
       children: section.rows.length > 0 ? [{ kind: "list", thumb: "poster", total: section.count, items: section.rows.map(row), empty: null, more: null, select }] : [],
     });
   }
   if (page.serverQueue) {
     const q = page.serverQueue;
-    nodes.push({ kind: "section", title: q.title, subtitle: q.subtitle, collapsed: null, actions: [], children: [
+    nodes.push({ kind: "section", icon: null, title: q.title, subtitle: q.subtitle, collapsed: null, actions: [], children: [
       ...(q.unreachable ? [{ kind: "notice" as const, tone: "warning" as const, title: null, text: q.unreachable, actions: [] }] : []),
       { kind: "list", thumb: "square", total: q.items.length, more: null, select: null,
         empty: q.empty ? { icon: null, title: q.empty, text: null, action: null } : null,
