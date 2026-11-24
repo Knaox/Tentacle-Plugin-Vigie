@@ -8,7 +8,7 @@ import type { RequestActionModel } from "../models/request-actions";
 import type { RequestRowModel } from "../models/request-row";
 import type { RequestsPageModel } from "../models/requests-page";
 import type { Translate } from "../text";
-import { action, callDo, empty, image, progress, stateAction, stateBadge, tone, type FeedbackOp } from "./build";
+import { action, callDo, empty, image, progress, stateAction, stateBadge, type FeedbackOp } from "./build";
 
 const OP: Record<string, FeedbackOp> = { retry: "retry", delete: "delete", mark: "mark", retryDelete: "retryDelete", forget: "forget" };
 
@@ -21,10 +21,12 @@ function requestAction(a: RequestActionModel, title: string): ViewAction {
 
 function row(r: RequestRowModel): ViewListItem {
   const [open, ...rest] = r.menu;
-  const meta = [r.requested, r.detail?.text, r.gaps, r.error, r.nextRelease?.label].filter((x): x is string => Boolean(x));
+  const meta = [r.requested, r.gaps, r.error, r.nextRelease?.label].filter((x): x is string => Boolean(x));
   return {
-    id: r.id, title: r.title, subtitle: r.subtitle, text: null, image: image(r.posterUrl, r.title), icon: null,
-    badges: [stateBadge(r.state), ...(r.detail ? [{ label: r.detail.text, tone: tone(r.detail.tone) }] : [])].filter((b): b is NonNullable<typeof b> => b !== null).slice(0, 4),
+    id: r.id, title: r.title, subtitle: r.subtitle, image: image(r.posterUrl, r.title), icon: null,
+    // La phrase de l'état À CÔTÉ de sa pastille (`RequestRow`), jamais une seconde pastille ni une redite dans la méta.
+    text: r.detail?.text ?? null,
+    badges: [stateBadge(r.state)].filter((b): b is NonNullable<typeof b> => b !== null),
     meta, logos: [], progress: progress(r.progress),
     subject: null,
     open: open ? requestAction(open, r.title) : null,
@@ -44,14 +46,16 @@ export function requestsNodes(page: RequestsPageModel, t: Translate): ViewNode[]
       tabs: page.scope.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null })) });
   }
   if (page.filters.length > 0) {
+    // Les pastilles de la référence (`RequestsToolbar`) : l'état avec son compte, le type, puis la recherche.
+    nodes.push({ kind: "tabs", sticky: false, param: "filter", style: "segmented", selected: page.filters.find((c) => c.selected)?.value ?? "all",
+      tabs: page.filters.map((c) => ({ value: c.value, label: c.label, icon: null,
+        badge: c.count != null ? { label: String(c.count), tone: "neutral" as const } : null })) });
+    if (page.types) {
+      nodes.push({ kind: "tabs", sticky: false, param: "type", style: "segmented", selected: page.types.find((c) => c.selected)?.value ?? "all",
+        tabs: [{ value: "all", label: t("filterAllType"), badge: null, icon: null },
+          ...page.types.map((c) => ({ value: c.value, label: c.label, badge: null, icon: null }))] });
+    }
     nodes.push({ kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [
-      { key: "filter", kind: "select", label: t("requestsScope"), hint: null, placeholder: null, required: false, secretSet: false,
-        value: page.filters.find((c) => c.selected)?.value ?? "all", min: null, max: null, step: null, debounceMs: null, change: null,
-        options: page.filters.map((c) => ({ value: c.value, label: c.count != null ? `${c.label} (${c.count})` : c.label, hint: null, image: null, disabled: false })) },
-      ...(page.types ? [{ key: "type", kind: "select" as const, label: t("mediaType"), hint: null, placeholder: null, required: false, secretSet: false,
-        value: page.types.find((c) => c.selected)?.value ?? "all", min: null, max: null, step: null, debounceMs: null, change: null,
-        options: [{ value: "all", label: t("filterAllType"), hint: null, image: null, disabled: false },
-          ...page.types.map((c) => ({ value: c.value, label: c.label, hint: null, image: null, disabled: false }))] }] : []),
       { key: "q", kind: "search", label: page.search.placeholder, hint: null, placeholder: page.search.placeholder, required: false,
         secretSet: false, value: page.search.value, options: [], min: null, max: null, step: null, debounceMs: 220, change: null },
     ] }] });
