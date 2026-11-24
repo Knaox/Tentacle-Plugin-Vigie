@@ -9238,6 +9238,7 @@ var MARK_LIBRARY = 1;
 var MARK_WATCHED = 2;
 var MARK_WATCHLIST = 4;
 var MARK_LIKED = 8;
+var MARK_PENDING = 16;
 function vigieType(type) {
   if (type === "Movie" || type === "movie") return "movie";
   if (type === "Series" || type === "series" || type === "tv") return "tv";
@@ -9252,7 +9253,7 @@ function tmdbOf2(ids2) {
   }
   return null;
 }
-function buildMarks(library, likes, ratings) {
+function buildMarks(library, likes, ratings, pending2 = []) {
   const byKey = /* @__PURE__ */ new Map();
   const entry = (type, id) => {
     const key = `${type}:${id}`;
@@ -9277,6 +9278,10 @@ function buildMarks(library, likes, ratings) {
   for (const like of likes) {
     const type = vigieType(like.mediaType);
     if (type && like.tmdbId > 0) entry(type, like.tmdbId)[2] |= MARK_LIKED;
+  }
+  for (const aside of pending2) {
+    const type = vigieType(aside.mediaType);
+    if (type && aside.tmdbId > 0) entry(type, aside.tmdbId)[2] |= MARK_PENDING;
   }
   for (const rating of ratings) {
     const type = vigieType(rating.mediaType);
@@ -9313,30 +9318,35 @@ async function readRows(db, sql, userId) {
   }
 }
 async function userMarks(db, userId) {
-  return cached(`vigie:marks:${userId}`, TTL_MS, async () => {
-    const [library, likes, ratings] = await Promise.all([
-      fetchLibrary(db, userId).catch(() => []),
-      readRows(
-        db,
-        "SELECT mediaType, tmdbId FROM user_likes WHERE jellyfinUserId = ?",
-        userId
-      ),
-      // La note d'un TITRE, pas d'un épisode ; une note en cours de retrait n'en est plus une.
-      readRows(
-        db,
-        "SELECT mediaType, tmdbId, score FROM user_ratings WHERE jellyfinUserId = ? AND deletedAt IS NULL AND seasonNumber = 0 AND episodeNumber = 0",
-        userId
-      )
-    ]);
-    const num5 = (v) => Number(v);
-    return {
-      items: buildMarks(
-        library,
-        likes.map((l) => ({ mediaType: l.mediaType, tmdbId: num5(l.tmdbId) })),
-        ratings.map((r) => ({ mediaType: r.mediaType, tmdbId: num5(r.tmdbId), score: num5(r.score) }))
-      )
-    };
-  });
+  const [library, likes, ratings, pending2] = await Promise.all([
+    cached(`vigie:marks:${userId}`, TTL_MS, () => fetchLibrary(db, userId).catch(() => [])),
+    readRows(
+      db,
+      "SELECT mediaType, tmdbId FROM user_likes WHERE jellyfinUserId = ?",
+      userId
+    ),
+    // La note d'un TITRE, pas d'un épisode ; une note en cours de retrait n'en est plus une.
+    readRows(
+      db,
+      "SELECT mediaType, tmdbId, score FROM user_ratings WHERE jellyfinUserId = ? AND deletedAt IS NULL AND seasonNumber = 0 AND episodeNumber = 0",
+      userId
+    ),
+    // « Ma liste à l'arrivée » ; le cœur en attente, lui, est déjà dans `user_likes`.
+    readRows(
+      db,
+      "SELECT mediaType, tmdbId FROM watchlist_pending WHERE jellyfinUserId = ? AND flag = 'watchlist'",
+      userId
+    )
+  ]);
+  const num5 = (v) => Number(v);
+  return {
+    items: buildMarks(
+      library,
+      likes.map((l) => ({ mediaType: l.mediaType, tmdbId: num5(l.tmdbId) })),
+      ratings.map((r) => ({ mediaType: r.mediaType, tmdbId: num5(r.tmdbId), score: num5(r.score) })),
+      pending2.map((p) => ({ mediaType: p.mediaType, tmdbId: num5(p.tmdbId) }))
+    )
+  };
 }
 
 // server/routes-misc.ts
@@ -16584,6 +16594,7 @@ function selfFetch(app, origin) {
   return {
     read: read2,
     post,
+    fresh: origin.query?.fresh === "1",
     async get(path, query) {
       try {
         const res = await app.inject({ method: "GET", url: `${app.prefix}${path}${queryString(query)}`, headers });
@@ -16601,6 +16612,7 @@ var LIBRARY = 1;
 var WATCHED = 2;
 var WATCHLIST = 4;
 var LIKED = 8;
+var PENDING = 16;
 function toMarks(bits, score2) {
   return {
     library: (bits & LIBRARY) !== 0,
@@ -16608,7 +16620,7 @@ function toMarks(bits, score2) {
     watchlist: (bits & WATCHLIST) !== 0,
     liked: (bits & LIKED) !== 0,
     score: score2 >= 1 && score2 <= 10 ? score2 : null,
-    pending: false
+    pending: (bits & PENDING) !== 0
   };
 }
 
@@ -16635,7 +16647,8 @@ async function loadTitleContext(fetch2) {
   const [requests, progress2, marks, gaps, config] = await Promise.all([
     fetch2.get("/requests", { page: "1", limit: "100" }),
     fetch2.get("/requests/progress"),
-    fetch2.get("/marks"),
+    // Après un geste de l'app, la bibliothèque du compte se relit chez Jellyfin (`/marks?fresh=1`).
+    fetch2.get("/marks", fetch2.fresh ? { fresh: "1" } : void 0),
     fetch2.get("/series/gaps"),
     fetch2.get("/config")
   ]);
@@ -17422,7 +17435,7 @@ async function tabModel(app, request, tab2, query, ctx) {
 function viewState(query) {
   const out = {};
   for (const [key, value2] of Object.entries(query)) {
-    if (typeof value2 !== "string" || value2 === "" || VIEW_RESERVED_PARAMS.includes(key) || key === "format") continue;
+    if (typeof value2 !== "string" || value2 === "" || VIEW_RESERVED_PARAMS.includes(key) || key === "format" || key === "fresh") continue;
     out[key] = value2.slice(0, 200);
   }
   return out;
