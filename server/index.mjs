@@ -16657,7 +16657,23 @@ async function loadTitleContext(fetch2) {
 
 // server/views/contract/viewContract.ts
 var VIEW_CONTRACT = 1;
-var VIEW_RESERVED_PARAMS = ["lang", "client", "tz", "screen", "contract", "origin"];
+var VIEW_RESERVED_PARAMS = ["lang", "client", "tz", "screen", "contract", "origin", "fresh"];
+
+// server/views/deep-link.ts
+var DEEP_LINK_KEYS = ["media", "request", "person"];
+var TITLE_KEY2 = /^(movie|tv):(\d{1,10})$/;
+function deepLinkOpen(query) {
+  const media = text2(query.media).match(TITLE_KEY2);
+  if (media) return { path: "/views/title", params: { title: `${media[1]}:${media[2]}` }, as: "sheet" };
+  const request = text2(query.request).match(TITLE_KEY2);
+  if (request) {
+    const path = request[1] === "tv" ? "/views/seasons" : "/views/title";
+    return { path, params: { title: `${request[1]}:${request[2]}` }, as: "sheet" };
+  }
+  const person = Number(text2(query.person));
+  if (Number.isSafeInteger(person) && person > 0) return { path: "/views/person", params: { id: String(person) }, as: "sheet" };
+  return null;
+}
 
 // server/views/schema/build.ts
 function image(url, alt = null) {
@@ -16765,7 +16781,8 @@ function empty(e) {
 
 // server/views/schema/cards-doc.ts
 function cardAction(a) {
-  return action(a, a.kind === "call" && a.id === "request" ? "request" : null);
+  const request = a.kind === "call" && a.id === "request";
+  return { ...action(a, request ? "request" : null), icon: request ? "plus" : null };
 }
 function gridItem(card) {
   return {
@@ -16862,7 +16879,7 @@ function filterSections(sheet2) {
 }
 function catalogNodes(page) {
   const nodes = [];
-  if (page.back) nodes.push({ kind: "actions", items: [action(page.back)] });
+  if (page.back) nodes.push({ kind: "actions", style: "buttons", items: [action(page.back)] });
   nodes.push({ kind: "text", text: page.title, style: "heading", tone: "neutral", clamp: null });
   if (page.count) nodes.push({ kind: "text", text: page.count, style: "caption", tone: "neutral", clamp: null });
   nodes.push({
@@ -16874,7 +16891,7 @@ function catalogNodes(page) {
   });
   nodes.push({ kind: "filters", live: false, resultCount: page.total, sections: filterSections(page.filters) });
   if (page.pills.length > 0) {
-    nodes.push({ kind: "actions", items: [
+    nodes.push({ kind: "actions", style: "buttons", items: [
       // Un bloc `actions` en garde six : cinq puces, puis « Tout effacer ».
       ...page.pills.slice(0, 5).map((p, i) => stateAction(`pill-${i}`, p.label, { ...p.remove, page: "" })),
       ...page.clearAll ? [stateAction("clear", page.clearAll.label, { ...page.clearAll.params, page: "" }, "secondary")] : []
@@ -16985,7 +17002,7 @@ function searchNodes(page) {
   for (const group of [page.movies, page.series]) {
     if (group) nodes.push({ kind: "section", title: group.title, subtitle: null, collapsed: null, actions: [], children: [posterGrid(group.cards, false)] });
   }
-  if (page.more) nodes.push({ kind: "actions", items: [stateAction("more", page.more.label, page.more.params, "secondary")] });
+  if (page.more) nodes.push({ kind: "actions", style: "buttons", items: [stateAction("more", page.more.label, page.more.params, "secondary")] });
   if (page.empty) nodes.push({ kind: "empty", empty: empty(page.empty) });
   return nodes;
 }
@@ -17041,7 +17058,7 @@ function calendarNodes(page, anchor) {
     events: days.flatMap((d) => d.entries.map((e) => event(d, e))).slice(0, 500)
   });
   if (page.list) {
-    nodes.push({ kind: "actions", items: [
+    nodes.push({ kind: "actions", style: "buttons", items: [
       ...page.list.past ? [stateAction("past", page.list.past.label, page.list.past.params)] : [],
       stateAction("more", page.list.more.label, page.list.more.params, "secondary")
     ] });
@@ -17051,6 +17068,7 @@ function calendarNodes(page, anchor) {
 }
 
 // server/views/schema/discover-doc.ts
+var ENTRANCE_ICONS = { movies: "film", tv: "tv", anime: "star", filters: "filter" };
 function section(title, subtitle2, children) {
   return { kind: "section", title, subtitle: subtitle2, collapsed: null, actions: [], children };
 }
@@ -17071,7 +17089,7 @@ function discoverNodes(sections) {
           actions: [...slide.primary ? [cardAction(slide.primary)] : [], action(slide.more)]
         })) };
       case "entrances":
-        return section(s.title, s.subtitle, [{ kind: "actions", items: s.tiles.map((a) => action(a)) }]);
+        return section(s.title, s.subtitle, [{ kind: "actions", style: "tiles", items: s.tiles.map((a) => ({ ...action(a), icon: ENTRANCE_ICONS[a.id] ?? null })) }]);
       case "requests": {
         const strip = s.strip;
         if (strip.kind === "howItWorks") {
@@ -17172,21 +17190,15 @@ function discoverNodes(sections) {
           }))
         }]);
       case "browseAll":
-        return { kind: "actions", items: [action(s.action)] };
+        return { kind: "actions", style: "buttons", items: [action(s.action)] };
     }
   });
 }
 
 // server/views/schema/hub-doc.ts
-function hubDocument(header, shown, state3, body, refreshMs) {
+function hubDocument(header, shown, state3, body, refreshMs, open = null) {
   const top = [
-    {
-      kind: "tabs",
-      param: header.tabParam,
-      style: "tabs",
-      selected: shown === "search" ? null : shown,
-      tabs: header.tabs.map((t) => ({ value: t.value, label: t.label, badge: t.badge ? { label: t.badge, tone: "info" } : null }))
-    },
+    // La recherche AVANT les onglets, comme `HubHeader`.
     { kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [{
       key: header.search.param,
       kind: "search",
@@ -17202,7 +17214,14 @@ function hubDocument(header, shown, state3, body, refreshMs) {
       step: null,
       debounceMs: 220,
       change: null
-    }] }] }
+    }] }] },
+    {
+      kind: "tabs",
+      param: header.tabParam,
+      style: "tabs",
+      selected: shown === "search" ? null : shown,
+      tabs: header.tabs.map((t) => ({ value: t.value, label: t.label, badge: t.badge ? { label: t.badge, tone: "info" } : null }))
+    }
   ];
   return {
     contract: VIEW_CONTRACT,
@@ -17211,7 +17230,8 @@ function hubDocument(header, shown, state3, body, refreshMs) {
     state: state3,
     refreshMs,
     toolbar: [],
-    body: [...top, ...body]
+    body: [...top, ...body],
+    open
   };
 }
 
@@ -17318,7 +17338,7 @@ function requestsNodes(page, t) {
       subtitle: String(section3.count),
       collapsed: null,
       actions: section3.collapsed ? [stateAction("archived", section3.collapsed.label, { archived: "1" }, "secondary")] : [],
-      children: section3.rows.length > 0 ? [{ kind: "list", total: section3.count, items: section3.rows.map(row), empty: null, more: null, select: select2 }] : []
+      children: section3.rows.length > 0 ? [{ kind: "list", thumb: "poster", total: section3.count, items: section3.rows.map(row), empty: null, more: null, select: select2 }] : []
     });
   }
   if (page.serverQueue) {
@@ -17327,6 +17347,7 @@ function requestsNodes(page, t) {
       ...q.unreachable ? [{ kind: "notice", tone: "warning", title: null, text: q.unreachable, actions: [] }] : [],
       {
         kind: "list",
+        thumb: "square",
         total: q.items.length,
         more: null,
         select: null,
@@ -17436,6 +17457,7 @@ function viewState(query) {
   const out = {};
   for (const [key, value2] of Object.entries(query)) {
     if (typeof value2 !== "string" || value2 === "" || VIEW_RESERVED_PARAMS.includes(key) || key === "format" || key === "fresh") continue;
+    if (DEEP_LINK_KEYS.includes(key)) continue;
     out[key] = value2.slice(0, 200);
   }
   return out;
@@ -17451,7 +17473,7 @@ async function hubView(app, request, ctx) {
   ]);
   const head = hubHeader(tab2, q, header.counts, header.navLabels, ctx.lang, translator(ctx.lang));
   if (query.format === "model") return { view: "hub", tab: shown, header: head, model: result2.model };
-  return toWire(hubDocument(head, shown, viewState(query), result2.nodes, result2.refreshMs));
+  return toWire(hubDocument(head, shown, viewState(query), result2.nodes, result2.refreshMs, deepLinkOpen(query)));
 }
 async function hubMore(app, request, ctx) {
   const query = request.query ?? {};
@@ -17509,7 +17531,7 @@ function personPage(detail, credits, filter, titles2, platform, t) {
 }
 
 // server/views/schema/sheets-doc.ts
-var doc = (title, subtitle2, state3, body, refreshMs = null) => ({ contract: VIEW_CONTRACT, title, subtitle: subtitle2, state: state3, refreshMs, toolbar: [], body });
+var doc = (title, subtitle2, state3, body, refreshMs = null) => ({ contract: VIEW_CONTRACT, open: null, title, subtitle: subtitle2, state: state3, refreshMs, toolbar: [], body });
 var section2 = (title, children, subtitle2 = null) => ({ kind: "section", title, subtitle: subtitle2, collapsed: null, actions: [], children });
 function restrictedDocument(title, text3) {
   return doc(title, null, {}, [{ kind: "notice", tone: "neutral", title, text: text3, actions: [] }]);
@@ -17555,7 +17577,7 @@ function seasonsForm(pick, id = "seasons") {
 }
 function seasonsDocument(pick, more, state3) {
   const body = [
-    { kind: "list", total: pick.seasons.length, empty: null, more: null, select: null, items: pick.seasons.map((s) => ({
+    { kind: "list", thumb: "square", total: pick.seasons.length, empty: null, more: null, select: null, items: pick.seasons.map((s) => ({
       id: `season-${s.number}`,
       title: s.name,
       subtitle: s.detail,
@@ -17575,7 +17597,7 @@ function seasonsDocument(pick, more, state3) {
     })) },
     seasonsForm(pick)
   ];
-  if (more) body.push({ kind: "actions", items: [more] });
+  if (more) body.push({ kind: "actions", style: "buttons", items: [more] });
   return doc(pick.title, pick.hint, state3, body);
 }
 function titleDocument(h, b, pick, state3) {
@@ -17618,7 +17640,7 @@ function titleDocument(h, b, pick, state3) {
     actions: [action(b.nextEpisode.open)]
   });
   if (b.seasons) body.push(section2(b.seasons.title, [
-    { kind: "list", total: b.seasons.items.length, empty: null, more: null, select: null, items: b.seasons.items.map((s) => ({
+    { kind: "list", thumb: "square", total: b.seasons.items.length, empty: null, more: null, select: null, items: b.seasons.items.map((s) => ({
       id: `season-${s.number}`,
       title: s.name,
       subtitle: s.detail,
@@ -18188,6 +18210,7 @@ function seasonEpisodesDocument(tmdbId, season, name, episodes, states, airTimes
   });
   return {
     contract: VIEW_CONTRACT,
+    open: null,
     title: seasonName(name, season, t),
     subtitle: t("episodeCount", { count: episodes.length }),
     state: { title: `tv:${tmdbId}`, season: String(season) },
@@ -18195,6 +18218,7 @@ function seasonEpisodesDocument(tmdbId, season, name, episodes, states, airTimes
     toolbar: [],
     body: [{
       kind: "list",
+      thumb: "square",
       total: items.length,
       items,
       more: null,
@@ -18638,6 +18662,7 @@ function profilesNodes(config, options, t) {
       actions: [sheet("add", t("profileAdd"), { id: "new" }, "primary")],
       children: [{
         kind: "list",
+        thumb: "square",
         total: profiles.length,
         more: null,
         select: null,
@@ -18726,6 +18751,7 @@ function profileDocument(p, isNew, options, t) {
   ];
   return {
     contract: VIEW_CONTRACT,
+    open: null,
     title: isNew ? t("admProfileNew") : t("admProfileEditTitle"),
     subtitle: p.name || null,
     state: { id: isNew ? "new" : p.id },
@@ -18861,7 +18887,7 @@ function usersNodes(o, filter, query, t) {
   ];
   if (o.attention.gone.length > 0 || o.attention.orphanSeerr.length > 0) {
     nodes.push({ kind: "section", title: t("admAttentionTitle"), subtitle: null, collapsed: null, actions: [], children: [
-      { kind: "list", total: null, empty: null, more: null, select: null, items: [
+      { kind: "list", thumb: "square", total: null, empty: null, more: null, select: null, items: [
         ...o.attention.gone.map((g) => ({
           id: `gone-${g.jellyfinUserId}`,
           title: g.username,
@@ -18980,7 +19006,7 @@ var field4 = (over) => ({
 });
 function userDocument(u, defaultLimit, t) {
   const mode = limitModeOf(u.dailyLimit);
-  return { contract: VIEW_CONTRACT, title: u.username, subtitle: linkText(u, t), state: { id: u.jellyfinUserId }, refreshMs: null, toolbar: [], body: [
+  return { contract: VIEW_CONTRACT, open: null, title: u.username, subtitle: linkText(u, t), state: { id: u.jellyfinUserId }, refreshMs: null, toolbar: [], body: [
     { kind: "stats", items: [
       { label: t("admStatsToday"), value: String(u.requestsToday), hint: null, tone: "neutral" },
       { label: t("admStatsActive"), value: String(u.activeRequests), hint: null, tone: "neutral" },
@@ -19033,6 +19059,7 @@ async function adminView(app, request, ctx, config) {
   const status = !configured ? { label: t("statusNotConfigured"), tone: "neutral" } : health?.ok ? { label: t("statusConnected"), tone: "success" } : { label: t("statusError"), tone: "danger" };
   const doc2 = {
     contract: VIEW_CONTRACT,
+    open: null,
     title: "Vigie",
     subtitle: t("admSubtitle"),
     state: { tab: tab2, ...query.users ? { users: String(query.users) } : {} },
@@ -19071,6 +19098,7 @@ async function adminUserView(app, request, ctx) {
   if (!user || !overview) {
     return toWire({
       contract: VIEW_CONTRACT,
+      open: null,
       title: t("admTabUsers"),
       subtitle: null,
       state: { id },
