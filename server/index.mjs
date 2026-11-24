@@ -16693,8 +16693,21 @@ function stateBadge2(state3, short = false) {
   const label = short ? state3.shortLabel : state3.label;
   return { label: state3.percent != null ? `${label} \xB7 ${state3.percent} %` : label, tone: STATE_TONE[state3.state] };
 }
+var STATE_ICON = {
+  requested: "clock",
+  downloading: null,
+  importing: "inbox",
+  stalled: "alert",
+  available: "check",
+  partial: null
+};
 function stateBand(state3) {
-  return state3 ? { label: state3.shortLabel, tone: STATE_TONE[state3.state], value: state3.percent != null ? state3.percent / 100 : null } : null;
+  return state3 ? {
+    label: state3.shortLabel,
+    tone: STATE_TONE[state3.state],
+    icon: STATE_ICON[state3.state],
+    value: state3.percent != null ? state3.percent / 100 : null
+  } : null;
 }
 function progress(p) {
   if (!p) return null;
@@ -16946,7 +16959,7 @@ function searchNodes(page) {
     });
     if (page.top.works.length > 0) nodes.push(posterGrid(page.top.works, true));
   }
-  if (page.facets) nodes.push({ kind: "section", title: page.facets.label, subtitle: null, collapsed: null, actions: [], children: [{
+  if (page.facets) nodes.push({ kind: "section", icon: null, title: page.facets.label, subtitle: null, collapsed: null, actions: [], children: [{
     kind: "grid",
     layout: "square",
     row: true,
@@ -16972,7 +16985,7 @@ function searchNodes(page) {
       actions: []
     }))
   }] });
-  if (page.people) nodes.push({ kind: "section", title: page.people.title, subtitle: null, collapsed: null, actions: [], children: [{
+  if (page.people) nodes.push({ kind: "section", icon: null, title: page.people.title, subtitle: null, collapsed: null, actions: [], children: [{
     kind: "grid",
     layout: "round",
     row: true,
@@ -16999,7 +17012,7 @@ function searchNodes(page) {
     }))
   }] });
   for (const group of [page.movies, page.series]) {
-    if (group) nodes.push({ kind: "section", title: group.title, subtitle: null, collapsed: null, actions: [], children: [posterGrid(group.cards, false)] });
+    if (group) nodes.push({ kind: "section", icon: null, title: group.title, subtitle: null, collapsed: null, actions: [], children: [posterGrid(group.cards, false)] });
   }
   if (page.more) nodes.push({ kind: "actions", style: "buttons", items: [stateAction("more", page.more.label, page.more.params, "secondary")] });
   if (page.empty) nodes.push({ kind: "empty", empty: empty(page.empty) });
@@ -17070,8 +17083,8 @@ function calendarNodes(page, anchor) {
 
 // server/views/schema/discover-doc.ts
 var ENTRANCE_ICONS = { movies: "film", tv: "tv", anime: "star", filters: "filter" };
-function section(title, subtitle2, children) {
-  return { kind: "section", title, subtitle: subtitle2, collapsed: null, actions: [], children };
+function section(title, subtitle2, children, icon = null) {
+  return { kind: "section", icon, title, subtitle: subtitle2, collapsed: null, actions: [], children };
 }
 function discoverNodes(sections) {
   return sections.map((s) => {
@@ -17113,7 +17126,7 @@ function discoverNodes(sections) {
           primary: null,
           actions: []
         }));
-        return section(strip.title, strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(strip.seeAll) }]);
+        return section(strip.title, strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(strip.seeAll) }], "inbox");
       }
       case "week": {
         const items = s.strip.cards.map((card) => ({
@@ -17132,7 +17145,7 @@ function discoverNodes(sections) {
           primary: null,
           actions: []
         }));
-        return section(s.strip.title, s.strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(s.strip.seeAll) }]);
+        return section(s.strip.title, s.strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(s.strip.seeAll) }], "calendar");
       }
       case "rail":
         return section(s.title, null, [posterGrid(s.cards, true, s.seeAll)]);
@@ -17337,6 +17350,7 @@ function requestsNodes(page, t) {
   for (const section3 of page.sections) {
     nodes.push({
       kind: "section",
+      icon: null,
       title: section3.title,
       subtitle: String(section3.count),
       collapsed: null,
@@ -17346,7 +17360,7 @@ function requestsNodes(page, t) {
   }
   if (page.serverQueue) {
     const q = page.serverQueue;
-    nodes.push({ kind: "section", title: q.title, subtitle: q.subtitle, collapsed: null, actions: [], children: [
+    nodes.push({ kind: "section", icon: null, title: q.title, subtitle: q.subtitle, collapsed: null, actions: [], children: [
       ...q.unreachable ? [{ kind: "notice", tone: "warning", title: null, text: q.unreachable, actions: [] }] : [],
       {
         kind: "list",
@@ -17535,7 +17549,7 @@ function personPage(detail, credits, filter, titles2, platform, t) {
 
 // server/views/schema/sheets-doc.ts
 var doc = (title, subtitle2, state3, body, refreshMs = null) => ({ contract: VIEW_CONTRACT, open: null, title, subtitle: subtitle2, state: state3, refreshMs, toolbar: [], body });
-var section2 = (title, children, subtitle2 = null) => ({ kind: "section", title, subtitle: subtitle2, collapsed: null, actions: [], children });
+var section2 = (title, children, subtitle2 = null) => ({ kind: "section", icon: null, title, subtitle: subtitle2, collapsed: null, actions: [], children });
 function restrictedDocument(title, text3) {
   return doc(title, null, {}, [{ kind: "notice", tone: "neutral", title, text: text3, actions: [] }]);
 }
@@ -18660,6 +18674,7 @@ function profilesNodes(config, options, t) {
     ...options ? [] : [{ kind: "notice", tone: "warning", title: null, text: t("admProfileOptionsError"), actions: [] }],
     {
       kind: "section",
+      icon: null,
       title: t("profilesTitle"),
       subtitle: t("admProfilesDesc"),
       collapsed: null,
@@ -18799,7 +18814,7 @@ function settingsNodes(config, health, specialSeasons, t) {
   const toggle = (key, label, hint) => field3({ key, kind: "toggle", label, hint, value: config[key] === true });
   const configured = Boolean(config.url && config.apiKey);
   const nodes = [
-    { kind: "section", title: t("admGroupConnection"), subtitle: t("admArrHint"), collapsed: null, actions: [], children: [
+    { kind: "section", icon: null, title: t("admGroupConnection"), subtitle: t("admArrHint"), collapsed: null, actions: [], children: [
       { kind: "facts", rows: [
         {
           label: "Jellyseerr",
@@ -18826,14 +18841,14 @@ function settingsNodes(config, health, specialSeasons, t) {
         field3({ key: "apiKey", kind: "secret", label: t("apiKeyLabel"), required: !config.apiKey, value: null, secretSet: Boolean(config.apiKey) })
       ], submit: { ...save("connection", t("save")), tone: "primary" } }
     ] },
-    { kind: "section", title: t("admDisplayTitle"), subtitle: null, collapsed: null, actions: [], children: [
+    { kind: "section", icon: null, title: t("admDisplayTitle"), subtitle: null, collapsed: null, actions: [], children: [
       { kind: "form", id: "display", secondary: [], submit: { ...save("labels", t("save")), tone: "secondary" }, fields: [
         toggle("enabled", t("toggleEnabled"), t("toggleEnabledDesc")),
         field3({ key: "navLabelFr", kind: "text", label: `${t("admNavLabel")} (FR)`, value: labels2.fr ?? "" }),
         field3({ key: "navLabelEn", kind: "text", label: `${t("admNavLabel")} (EN)`, value: labels2.en ?? "" })
       ] }
     ] },
-    { kind: "section", title: t("admRequestsTitle"), subtitle: null, collapsed: null, actions: [], children: [
+    { kind: "section", icon: null, title: t("admRequestsTitle"), subtitle: null, collapsed: null, actions: [], children: [
       { kind: "form", id: "requests", secondary: [], submit: { ...save("requests", t("save")), tone: "secondary" }, fields: [
         toggle("autoApprove", t("toggleAutoApprove"), t("toggleAutoApproveDesc")),
         toggle("allowMaskedRequests", t("toggleMaskedRequests"), t("toggleMaskedRequestsDesc")),
@@ -18858,7 +18873,7 @@ function usersNodes(o, filter, query, t) {
   const missing = o.attention.missingSeerr.length;
   const counts = filterCounts(o.users);
   const nodes = [
-    { kind: "section", title: t("admSyncTitle"), subtitle: t("admSyncDesc"), collapsed: null, actions: [
+    { kind: "section", icon: null, title: t("admSyncTitle"), subtitle: t("admSyncDesc"), collapsed: null, actions: [
       call("sync", t("admSyncNow"), "POST", "/admin/users/sync", "sync", "primary", null, { importMissing: false }),
       ...missing > 0 && !o.sync.seerrError ? [call(
         "import",
@@ -18890,7 +18905,7 @@ function usersNodes(o, filter, query, t) {
     ] }
   ];
   if (o.attention.gone.length > 0 || o.attention.orphanSeerr.length > 0) {
-    nodes.push({ kind: "section", title: t("admAttentionTitle"), subtitle: null, collapsed: null, actions: [], children: [
+    nodes.push({ kind: "section", icon: null, title: t("admAttentionTitle"), subtitle: null, collapsed: null, actions: [], children: [
       { kind: "list", thumb: "square", total: null, empty: null, more: null, select: null, items: [
         ...o.attention.gone.map((g) => ({
           id: `gone-${g.jellyfinUserId}`,
