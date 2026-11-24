@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MARK_LIBRARY, MARK_LIKED, MARK_WATCHED, MARK_WATCHLIST, buildMarks } from "./user-marks";
+import { MARK_LIBRARY, MARK_LIKED, MARK_PENDING, MARK_WATCHED, MARK_WATCHLIST, buildMarks } from "./user-marks";
 
 test("un film de la bibliothèque porte ses marques Jellyfin", () => {
   const marks = buildMarks(
@@ -33,4 +33,18 @@ test("« Likes » à null n'est pas « Ma liste » ; sans TMDB, rien", () => {
     { Type: "Episode", ProviderIds: { Tmdb: "2" } },
   ], [], [{ mediaType: "episode", tmdbId: 3, score: 5 }, { mediaType: "movie", tmdbId: 4, score: 0 }]);
   assert.deepEqual(marks, [["tv", 1, MARK_LIBRARY, 0]]);
+});
+
+test("un titre mis de côté jusqu'à son arrivée porte sa marque — même sans rien d'autre", () => {
+  const marks = buildMarks(
+    [{ Type: "Movie", ProviderIds: { Tmdb: "603" }, UserData: { Likes: true } }],
+    [{ mediaType: "movie", tmdbId: 438631 }],
+    [],
+    [{ mediaType: "movie", tmdbId: 438631 }, { mediaType: "series", tmdbId: 1399 }, { mediaType: "episode", tmdbId: 5 }, { mediaType: "movie", tmdbId: 0 }],
+  );
+  assert.deepEqual(marks, [
+    ["movie", 603, MARK_LIBRARY | MARK_WATCHLIST, 0],
+    ["movie", 438631, MARK_LIKED | MARK_PENDING, 0],
+    ["tv", 1399, MARK_PENDING, 0],
+  ]);
 });

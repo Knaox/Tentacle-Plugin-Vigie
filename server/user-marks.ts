@@ -13,7 +13,10 @@
  *   - dans « Ma liste » : `UserData.Likes`, la liste de Tentacle ;
  *   - aimé : `IsFavorite` en bibliothèque, la table `user_likes` du serveur
  *     Tentacle hors bibliothèque (c'est ainsi que le cœur les range) ;
- *   - sa note : la table `user_ratings` (1..10, une demi-étoile par point).
+ *   - sa note : la table `user_ratings` (1..10, une demi-étoile par point) ;
+ *   - mis de côté : la table `watchlist_pending` (il entrera dans « Ma liste »
+ *     dès son arrivée) — le bundle la lisait chez Tentacle et la fusionnait
+ *     lui-même ; les VUES n'ont que cette réponse, elle le dit donc aussi.
  *
  * Les tables du serveur Tentacle se lisent en SQL brut, comme `server_config`
  * (cf. jellyfin-users.ts) : un serveur trop ancien qui ne les a pas rend
@@ -33,6 +36,8 @@ export const MARK_LIBRARY = 1;
 export const MARK_WATCHED = 2;
 export const MARK_WATCHLIST = 4;
 export const MARK_LIKED = 8;
+/** Mis de côté jusqu'à son arrivée (hors bibliothèque) — un bit de plus : un bundle d'avant l'ignore. */
+export const MARK_PENDING = 16;
 
 /** `[type, tmdbId, marques, note]` — note 0 : aucune. */
 export type MarkEntry = ["movie" | "tv", number, number, number];
@@ -73,6 +78,7 @@ export function buildMarks(
   library: readonly LibraryItem[],
   likes: ReadonlyArray<{ mediaType: string; tmdbId: number }>,
   ratings: ReadonlyArray<{ mediaType: string; tmdbId: number; score: number }>,
+  pending: ReadonlyArray<{ mediaType: string; tmdbId: number }> = [],
 ): MarkEntry[] {
   const byKey = new Map<string, MarkEntry>();
   const entry = (type: "movie" | "tv", id: number): MarkEntry => {
@@ -99,6 +105,10 @@ export function buildMarks(
   for (const like of likes) {
     const type = vigieType(like.mediaType);
     if (type && like.tmdbId > 0) entry(type, like.tmdbId)[2] |= MARK_LIKED;
+  }
+  for (const aside of pending) {
+    const type = vigieType(aside.mediaType);
+    if (type && aside.tmdbId > 0) entry(type, aside.tmdbId)[2] |= MARK_PENDING;
   }
   for (const rating of ratings) {
     const type = vigieType(rating.mediaType);
@@ -141,28 +151,38 @@ async function readRows<T>(db: VigieDb, sql: string, userId: string): Promise<T[
   }
 }
 
+/**
+ * Les marques d'un compte. Seule la bibliothèque (une lecture de Jellyfin, la
+ * part chère) est gardée une minute ; les tables du serveur Tentacle — titres
+ * aimés, notés, mis de côté — se relisent à CHAQUE demande : un geste fait
+ * dans l'app (« Ma liste à son arrivée », une note) se voit à la relecture
+ * qui le suit, sans attendre.
+ */
 export async function userMarks(db: VigieDb, userId: string): Promise<UserMarksResponse> {
-  return cached(`vigie:marks:${userId}`, TTL_MS, async () => {
-    const [library, likes, ratings] = await Promise.all([
-      fetchLibrary(db, userId).catch(() => [] as LibraryItem[]),
-      readRows<{ mediaType: string; tmdbId: number }>(
-        db, "SELECT mediaType, tmdbId FROM user_likes WHERE jellyfinUserId = ?", userId,
-      ),
-      // La note d'un TITRE, pas d'un épisode ; une note en cours de retrait n'en est plus une.
-      readRows<{ mediaType: string; tmdbId: number; score: number }>(
-        db,
-        "SELECT mediaType, tmdbId, score FROM user_ratings WHERE jellyfinUserId = ? AND deletedAt IS NULL AND seasonNumber = 0 AND episodeNumber = 0",
-        userId,
-      ),
-    ]);
-    // MySQL rend parfois les entiers en BigInt : on les ramène à des nombres.
-    const num = (v: unknown) => Number(v);
-    return {
-      items: buildMarks(
-        library,
-        likes.map((l) => ({ mediaType: l.mediaType, tmdbId: num(l.tmdbId) })),
-        ratings.map((r) => ({ mediaType: r.mediaType, tmdbId: num(r.tmdbId), score: num(r.score) })),
-      ),
-    };
-  });
+  const [library, likes, ratings, pending] = await Promise.all([
+    cached(`vigie:marks:${userId}`, TTL_MS, () => fetchLibrary(db, userId).catch(() => [] as LibraryItem[])),
+    readRows<{ mediaType: string; tmdbId: number }>(
+      db, "SELECT mediaType, tmdbId FROM user_likes WHERE jellyfinUserId = ?", userId,
+    ),
+    // La note d'un TITRE, pas d'un épisode ; une note en cours de retrait n'en est plus une.
+    readRows<{ mediaType: string; tmdbId: number; score: number }>(
+      db,
+      "SELECT mediaType, tmdbId, score FROM user_ratings WHERE jellyfinUserId = ? AND deletedAt IS NULL AND seasonNumber = 0 AND episodeNumber = 0",
+      userId,
+    ),
+    // « Ma liste à l'arrivée » ; le cœur en attente, lui, est déjà dans `user_likes`.
+    readRows<{ mediaType: string; tmdbId: number }>(
+      db, "SELECT mediaType, tmdbId FROM watchlist_pending WHERE jellyfinUserId = ? AND flag = 'watchlist'", userId,
+    ),
+  ]);
+  // MySQL rend parfois les entiers en BigInt : on les ramène à des nombres.
+  const num = (v: unknown) => Number(v);
+  return {
+    items: buildMarks(
+      library,
+      likes.map((l) => ({ mediaType: l.mediaType, tmdbId: num(l.tmdbId) })),
+      ratings.map((r) => ({ mediaType: r.mediaType, tmdbId: num(r.tmdbId), score: num(r.score) })),
+      pending.map((p) => ({ mediaType: p.mediaType, tmdbId: num(p.tmdbId) })),
+    ),
+  };
 }

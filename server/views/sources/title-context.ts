@@ -59,7 +59,8 @@ export async function loadTitleContext(fetch: SelfFetch): Promise<TitleContext> 
   const [requests, progress, marks, gaps, config] = await Promise.all([
     fetch.get<LocalRequestsResponse>("/requests", { page: "1", limit: "100" }),
     fetch.get<{ items: ProgressItem[] }>("/requests/progress"),
-    fetch.get<{ items: MarkEntry[] }>("/marks"),
+    // Après un geste de l'app, la bibliothèque du compte se relit chez Jellyfin (`/marks?fresh=1`).
+    fetch.get<{ items: MarkEntry[] }>("/marks", fetch.fresh ? { fresh: "1" } : undefined),
     fetch.get<{ items: Record<string, SeriesGaps> }>("/series/gaps"),
     fetch.get<{ maskedRequests?: boolean; specialSeasons?: boolean; isAdmin?: boolean }>("/config"),
   ]);

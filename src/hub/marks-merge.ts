@@ -23,6 +23,8 @@ const LIBRARY = 1;
 const WATCHED = 2;
 const WATCHLIST = 4;
 const LIKED = 8;
+/** Mis de côté jusqu'à son arrivée, dit par le serveur (les vues n'ont que lui). */
+const PENDING = 16;
 
 export interface TitleMarks {
   library: boolean;
@@ -44,7 +46,7 @@ export function toMarks(bits: number, score: number): TitleMarks {
     watchlist: (bits & WATCHLIST) !== 0,
     liked: (bits & LIKED) !== 0,
     score: score >= 1 && score <= 10 ? score : null,
-    pending: false,
+    pending: (bits & PENDING) !== 0,
   };
 }
 

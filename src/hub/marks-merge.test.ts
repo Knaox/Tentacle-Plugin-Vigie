@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeMarks, titleScores } from "./marks-merge";
+import { mergeMarks, titleScores, toMarks } from "./marks-merge";
 
 /*
  * La note qu'on vient de poser, le titre qu'on vient de mettre de côté :
@@ -45,4 +45,10 @@ test("un titre aimé en attendant son arrivée porte le cœur, sans rien perdre 
 
 test("sans la liste des titres aimés (Tentacle d'avant ces routes), le cœur du serveur reste", () => {
   assert.equal(mergeMarks([["tv", 1399, 8, 0]], null, null).get("tv:1399")?.liked, true);
+});
+
+test("le serveur dit lui-même « mis de côté » (bit 16) : les vues n'ont que sa réponse", () => {
+  assert.equal(toMarks(16, 0).pending, true);
+  assert.equal(toMarks(4 | 8, 7).pending, false);
+  assert.deepEqual(toMarks(16 | 8, 0), { library: false, watched: false, watchlist: false, liked: true, score: null, pending: true });
 });

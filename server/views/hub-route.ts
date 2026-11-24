@@ -102,7 +102,7 @@ async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubT
 function viewState(query: Query): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(query)) {
-    if (typeof value !== "string" || value === "" || (VIEW_RESERVED_PARAMS as readonly string[]).includes(key) || key === "format") continue;
+    if (typeof value !== "string" || value === "" || (VIEW_RESERVED_PARAMS as readonly string[]).includes(key) || key === "format" || key === "fresh") continue;
     out[key] = value.slice(0, 200);
   }
   return out;

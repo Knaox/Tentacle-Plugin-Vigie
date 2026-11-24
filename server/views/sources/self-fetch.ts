@@ -20,6 +20,12 @@ export interface SelfFetch {
   read?<T>(path: string, query?: Readonly<Record<string, string | undefined>>): Promise<{ status: number; body: T | null }>;
   /** Une LECTURE servie en POST (`/availability` : un lot de titres dans le corps). */
   post?<T>(path: string, body: unknown): Promise<T | null>;
+  /**
+   * La vue est relue JUSTE APRÈS un geste de l'app (`fresh=1`) : ce que Jellyfin
+   * dit du compte ne se sert pas d'une copie gardée (les marques d'un titre de la
+   * bibliothèque : Ma liste, favori).
+   */
+  fresh?: boolean;
 }
 
 /** Les en-têtes qui portent l'identité du compte, et rien d'autre. */
@@ -59,6 +65,7 @@ export function selfFetch(app: FastifyInstance, origin: FastifyRequest): SelfFet
   return {
     read,
     post,
+    fresh: (origin.query as { fresh?: unknown } | undefined)?.fresh === "1",
     async get<T>(path: string, query?: Readonly<Record<string, string | undefined>>): Promise<T | null> {
       try {
         const res = await app.inject({ method: "GET", url: `${app.prefix}${path}${queryString(query)}`, headers });
