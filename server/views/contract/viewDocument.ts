@@ -7,7 +7,8 @@
  */
 
 import {
-  VIEW_CONTRACT, VIEW_RESERVED_PARAMS, type PluginViewsMeta, type ViewActionResult, type ViewTone,
+  VIEW_CONTRACT, VIEW_RESERVED_PARAMS, type PluginViewsMeta, type ViewActionResult, type ViewOpen,
+  type ViewPresentation, type ViewTone,
 } from "./viewContract";
 import type { ViewDocument, ViewGridItem, ViewListItem, ViewMorePage } from "./viewContractNodes";
 import { AFTERS, PRESENTATIONS, readActions } from "./viewActions";
@@ -42,6 +43,18 @@ function readState(value: unknown): Record<string, string> {
   return state;
 }
 
+/**
+ * Une vue à ouvrir : sa route (sous la racine de l'extension), ses paramètres,
+ * sa présentation — `fallback` quand elle n'est pas dite. Une route illisible :
+ * rien à ouvrir.
+ */
+function readOpen(value: unknown, fallback: ViewPresentation): ViewOpen | null {
+  if (!isRecord(value)) return null;
+  const path = readViewPath(value.path);
+  if (!path) return null;
+  return { path, params: readStringMap(value.params), as: readEnum(value.as, PRESENTATIONS) ?? fallback };
+}
+
 export function readViewDocument(raw: unknown, source: ViewSource): ViewDocument | null {
   if (!isRecord(raw) || raw.contract !== VIEW_CONTRACT) return null;
   const title = readLine(raw.title, 80);
@@ -57,6 +70,8 @@ export function readViewDocument(raw: unknown, source: ViewSource): ViewDocument
     refreshMs: readRefresh(raw.refreshMs),
     toolbar: readActions(raw.toolbar, 4, context),
     body,
+    // À l'arrivée de la page : une feuille par-dessus elle, sauf si la vue dit « page ».
+    open: readOpen(raw.open, "sheet"),
   };
 }
 
@@ -84,11 +99,7 @@ export function readActionResult(value: unknown, httpOk: boolean, source: ViewSo
   const body = isRecord(value) ? value : {};
   const ok = typeof body.ok === "boolean" ? body.ok && httpOk : httpOk;
   const error = typeof body.error === "string" && /^[a-z0-9_-]{1,40}$/.test(body.error) ? body.error : null;
-  let open: ViewActionResult["open"] = null;
-  if (isRecord(body.open)) {
-    const path = readViewPath(body.open.path);
-    if (path) open = { path, params: readStringMap(body.open.params), as: readEnum(body.open.as, PRESENTATIONS) ?? "page" };
-  }
+  const open = readOpen(body.open, "page");
   return {
     ok,
     message: readParagraphs(body.message, 200),

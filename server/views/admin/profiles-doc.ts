@@ -37,7 +37,7 @@ export function profilesNodes(config: PluginConfig, options: ArrOptions | null, 
     ...(options ? [] : [{ kind: "notice" as const, tone: "warning" as const, title: null, text: t("admProfileOptionsError"), actions: [] }]),
     { kind: "section", title: t("profilesTitle"), subtitle: t("admProfilesDesc"), collapsed: null,
       actions: [sheet("add", t("profileAdd"), { id: "new" }, "primary")], children: [{
-        kind: "list", total: profiles.length, more: null, select: null,
+        kind: "list", thumb: "square", total: profiles.length, more: null, select: null,
         empty: { icon: null, title: t("admProfilesEmptyTitle"), text: t("profilesEmpty"), action: null },
         items: profiles.map((p) => ({
           id: `profile-${p.id}`.slice(0, 80), title: p.name || t("admProfileUnnamed"), subtitle: t(TARGET_KEY[p.targetMediaType ?? "all"]), text: null, image: null, icon: "settings" as const,
@@ -92,7 +92,7 @@ export function profileDocument(p: SeerProfile, isNew: boolean, options: ArrOpti
     { ...select("tags", t("profileTags"), "", tags.slice(0, 50).map((tag) => opt(String(tag.id), tag.label))), kind: "multiselect",
       hint: t("profileTagsHint"), value: (p.tags ?? []).map(String) },
   ];
-  return { contract: VIEW_CONTRACT, title: isNew ? t("admProfileNew") : t("admProfileEditTitle"), subtitle: p.name || null,
+  return { contract: VIEW_CONTRACT, open: null, title: isNew ? t("admProfileNew") : t("admProfileEditTitle"), subtitle: p.name || null,
     state: { id: isNew ? "new" : p.id }, refreshMs: null, toolbar: [],
     body: [{ kind: "form", id: "profile", fields, secondary: [], submit: patch("save", t("save"), { profileId: p.id }, "primary") }] };
 }

@@ -54,7 +54,7 @@ export async function adminView(app: FastifyInstance, request: FastifyRequest, c
   const status = !configured ? { label: t("statusNotConfigured"), tone: "neutral" as const }
     : health?.ok ? { label: t("statusConnected"), tone: "success" as const } : { label: t("statusError"), tone: "danger" as const };
   const doc: ViewDocument = {
-    contract: VIEW_CONTRACT, title: "Vigie", subtitle: t("admSubtitle"), state: { tab, ...(query.users ? { users: String(query.users) } : {}) },
+    contract: VIEW_CONTRACT, open: null, title: "Vigie", subtitle: t("admSubtitle"), state: { tab, ...(query.users ? { users: String(query.users) } : {}) },
     refreshMs: tab === "users" ? 15_000 : null, toolbar: [],
     body: [
       { kind: "header", title: "Vigie", subtitle: shown !== DEFAULT_NAV_LABEL ? t("admTabShownAs", { label: shown }) : t("admSubtitle"),
@@ -76,7 +76,7 @@ export async function adminUserView(app: FastifyInstance, request: FastifyReques
   const user = overview?.users.find((u) => u.jellyfinUserId === id);
   const t = translator(ctx.lang);
   if (!user || !overview) {
-    return toWire({ contract: VIEW_CONTRACT, title: t("admTabUsers"), subtitle: null, state: { id }, refreshMs: null, toolbar: [],
+    return toWire({ contract: VIEW_CONTRACT, open: null, title: t("admTabUsers"), subtitle: null, state: { id }, refreshMs: null, toolbar: [],
       body: [{ kind: "notice", tone: "danger", title: null, text: t("admLoadError"), actions: [] }] });
   }
   return toWire(userDocument(user, overview.defaults.dailyLimit, t));

@@ -12,7 +12,7 @@ import { action, callDo, field, image, stateBadge, titleKey } from "./build";
 import { posterGrid } from "./cards-doc";
 
 const doc = (title: string, subtitle: string | null, state: Record<string, string>, body: ViewNode[], refreshMs: number | null = null): ViewDocument =>
-  ({ contract: VIEW_CONTRACT, title, subtitle, state, refreshMs, toolbar: [], body });
+  ({ contract: VIEW_CONTRACT, open: null, title, subtitle, state, refreshMs, toolbar: [], body });
 
 const section = (title: string, children: ViewNode[], subtitle: string | null = null): ViewNode =>
   ({ kind: "section", title, subtitle, collapsed: null, actions: [], children });
@@ -46,13 +46,13 @@ export function seasonsForm(pick: SeasonPickModel, id = "seasons"): ViewNode {
 
 export function seasonsDocument(pick: SeasonPickModel, more: ViewAction | null, state: Record<string, string>): ViewDocument {
   const body: ViewNode[] = [
-    { kind: "list", total: pick.seasons.length, empty: null, more: null, select: null, items: pick.seasons.map((s) => ({
+    { kind: "list", thumb: "square", total: pick.seasons.length, empty: null, more: null, select: null, items: pick.seasons.map((s) => ({
       id: `season-${s.number}`, title: s.name, subtitle: s.detail, text: null, image: null, icon: null,
       badges: [stateBadge(s.state)].filter((b): b is NonNullable<typeof b> => b !== null), meta: [], logos: [], progress: null,
       subject: null, open: null, primary: null, actions: [], controls: [], detail: [] })) },
     seasonsForm(pick),
   ];
-  if (more) body.push({ kind: "actions", items: [more] });
+  if (more) body.push({ kind: "actions", style: "buttons", items: [more] });
   return doc(pick.title, pick.hint, state, body);
 }
 
@@ -75,7 +75,7 @@ export function titleDocument(h: TitleHeaderModel, b: TitleBodyModel, pick: Seas
   if (b.nextEpisode) body.push({ kind: "notice", tone: "info", title: b.nextEpisode.title,
     text: `${b.nextEpisode.code} · ${b.nextEpisode.name} — ${b.nextEpisode.when}`, actions: [action(b.nextEpisode.open)] });
   if (b.seasons) body.push(section(b.seasons.title, [
-    { kind: "list", total: b.seasons.items.length, empty: null, more: null, select: null, items: b.seasons.items.map((s) => ({
+    { kind: "list", thumb: "square", total: b.seasons.items.length, empty: null, more: null, select: null, items: b.seasons.items.map((s) => ({
       id: `season-${s.number}`, title: s.name, subtitle: s.detail, text: null, image: null, icon: null,
       badges: [stateBadge(s.state)].filter((x): x is NonNullable<typeof x> => x !== null), meta: [], logos: [], progress: null,
       // Les épisodes de la saison, en feuille (l'accordéon du bundle, chargé au dépliage).

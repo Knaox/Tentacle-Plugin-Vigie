@@ -32,6 +32,7 @@ import { translator } from "./text";
 import type { ViewContext } from "./view-context";
 import { VIEW_RESERVED_PARAMS } from "./contract/viewContract";
 import type { ViewNode } from "./contract/viewContractNodes";
+import { DEEP_LINK_KEYS, deepLinkOpen } from "./deep-link";
 import { todayOf } from "./format";
 import { calendarNodes } from "./schema/calendar-doc";
 import { catalogNodes, searchNodes } from "./schema/catalog-doc";
@@ -98,11 +99,15 @@ async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubT
   }
 }
 
-/** L'état de la vue, tel que lu : l'app le repose à chaque relecture (clés réservées et vides retirées). */
+/**
+ * L'état de la vue, tel que lu : l'app le repose à chaque relecture (clés réservées et vides retirées). Un lien
+ * profond n'en est pas : relu, il rouvrirait sa feuille.
+ */
 function viewState(query: Query): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(query)) {
     if (typeof value !== "string" || value === "" || (VIEW_RESERVED_PARAMS as readonly string[]).includes(key) || key === "format" || key === "fresh") continue;
+    if (DEEP_LINK_KEYS.includes(key)) continue;
     out[key] = value.slice(0, 200);
   }
   return out;
@@ -119,7 +124,7 @@ export async function hubView(app: FastifyInstance, request: FastifyRequest, ctx
   ]);
   const head = hubHeader(tab, q, header.counts, header.navLabels, ctx.lang, translator(ctx.lang));
   if (query.format === "model") return { view: "hub", tab: shown, header: head, model: result.model };
-  return toWire(hubDocument(head, shown, viewState(query), result.nodes, result.refreshMs));
+  return toWire(hubDocument(head, shown, viewState(query), result.nodes, result.refreshMs, deepLinkOpen(query)));
 }
 
 /** La page suivante du Catalogue : `GET /views/hub/more?…&page=n` → `{ items, more }`. */

@@ -10,7 +10,9 @@ import { action, image, stateBand, titleKey } from "./build";
 
 /** Le geste d'une affiche : demander un film rend ses mots (« « Dune » est demandé… »). */
 export function cardAction(a: ActionModel): ViewAction {
-  return action(a, a.kind === "call" && a.id === "request" ? "request" : null);
+  const request = a.kind === "call" && a.id === "request";
+  // « Demander » porte le « + » de la référence (bouton de la vitrine, plateau des affiches).
+  return { ...action(a, request ? "request" : null), icon: request ? "plus" : null };
 }
 
 /** Une affiche : bandeau d'état, lignes (canal, manques, masqué), note, sujet TMDB (aperçu et marques de l'app). */

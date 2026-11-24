@@ -9,7 +9,7 @@
  * page…) est renvoyé tel que lu : l'app le repose à chaque relecture.
  */
 
-import { VIEW_CONTRACT } from "../contract/viewContract";
+import { VIEW_CONTRACT, type ViewOpen } from "../contract/viewContract";
 import type { ViewDocument, ViewNode } from "../contract/viewContractNodes";
 import type { HubHeaderModel } from "../models/hub-header";
 
@@ -19,15 +19,17 @@ export function hubDocument(
   state: Record<string, string>,
   body: ViewNode[],
   refreshMs: number | null,
+  open: ViewOpen | null = null,
 ): ViewDocument {
   const top: ViewNode[] = [
-    { kind: "tabs", param: header.tabParam, style: "tabs", selected: shown === "search" ? null : shown,
-      tabs: header.tabs.map((t) => ({ value: t.value, label: t.label, badge: t.badge ? { label: t.badge, tone: "info" } : null })) },
+    // La recherche AVANT les onglets, comme `HubHeader`.
     { kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [{
       key: header.search.param, kind: "search", label: header.search.placeholder, hint: null, placeholder: header.search.placeholder,
       required: false, secretSet: false, value: header.search.value, options: [], min: null, max: null, step: null,
       debounceMs: 220, change: null,
     }] }] },
+    { kind: "tabs", param: header.tabParam, style: "tabs", selected: shown === "search" ? null : shown,
+      tabs: header.tabs.map((t) => ({ value: t.value, label: t.label, badge: t.badge ? { label: t.badge, tone: "info" } : null })) },
   ];
   return {
     contract: VIEW_CONTRACT,
@@ -37,5 +39,6 @@ export function hubDocument(
     refreshMs,
     toolbar: [],
     body: [...top, ...body],
+    open,
   };
 }

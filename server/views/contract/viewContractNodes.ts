@@ -4,8 +4,8 @@
  */
 
 import type {
-  ViewAction, ViewBadge, ViewField, ViewIcon, ViewImage, ViewLogo, ViewMore, ViewProgress, ViewTitleKey, ViewTone,
-  VIEW_CONTRACT,
+  ViewAction, ViewBadge, ViewField, ViewIcon, ViewImage, ViewLogo, ViewMore, ViewOpen, ViewProgress, ViewTitleKey,
+  ViewTone, VIEW_CONTRACT,
 } from "./viewContract";
 
 export interface ViewEmpty {
@@ -44,6 +44,10 @@ export interface ViewListItem {
 }
 
 export type ViewGridLayout = "poster" | "landscape" | "square" | "round";
+/** La forme de la vignette des lignes d'une liste : carrée (une pochette), affiche 2:3, ronde (une personne). */
+export type ViewThumb = "square" | "poster" | "round";
+/** L'habit d'un bloc de gestes : des boutons, ou des TUILES pleine largeur (les entrées d'un hub). */
+export type ViewActionsStyle = "buttons" | "tiles";
 
 /** Le bandeau d'état d'une affiche : un mot, son ton, et l'avancement s'il y en a un. */
 export interface ViewBand {
@@ -171,7 +175,7 @@ export type ViewNode =
   | { kind: "columns"; children: ViewNode[] }
   | { kind: "header"; title: string; subtitle: string | null; image: ViewImage | null; backdrop: ViewImage | null; meta: string[]; text: string | null; badges: ViewBadge[]; logos: ViewLogo[]; subject: ViewTitleKey | null; open: ViewAction | null; actions: ViewAction[] }
   | { kind: "tabs"; param: string; style: "tabs" | "segmented"; selected: string | null; tabs: ViewTab[] }
-  | { kind: "list"; total: number | null; items: ViewListItem[]; empty: ViewEmpty | null; more: ViewMore | null; select: ViewSelect | null }
+  | { kind: "list"; total: number | null; items: ViewListItem[]; empty: ViewEmpty | null; more: ViewMore | null; select: ViewSelect | null; thumb: ViewThumb }
   | { kind: "grid"; layout: ViewGridLayout; row: boolean; total: number | null; items: ViewGridItem[]; empty: ViewEmpty | null; more: ViewMore | null; select: ViewSelect | null; seeAll: ViewAction | null }
   | { kind: "carousel"; slides: ViewSlide[] }
   | { kind: "calendar"; mode: ViewCalendarMode; param: string; value: string; title: string; prev: string | null; next: string | null; today: string | null; events: ViewCalendarEvent[] }
@@ -186,7 +190,7 @@ export type ViewNode =
   | { kind: "steps"; items: ViewStep[] }
   | { kind: "code"; text: string; copy: boolean }
   | { kind: "image"; image: ViewImage; caption: string | null }
-  | { kind: "actions"; items: ViewAction[] }
+  | { kind: "actions"; items: ViewAction[]; style: ViewActionsStyle }
   | { kind: "empty"; empty: ViewEmpty }
   | { kind: "divider" };
 
@@ -203,6 +207,12 @@ export interface ViewDocument {
   refreshMs: number | null;
   toolbar: ViewAction[];
   body: ViewNode[];
+  /**
+   * Une vue à ouvrir À L'ARRIVÉE de la page, une fois (un lien profond : la fiche
+   * d'un titre par-dessus le hub) — en feuille par défaut. Jamais rejouée par une
+   * relecture, un `refreshMs` ni un changement d'état.
+   */
+  open: ViewOpen | null;
 }
 
 /** La page suivante d'une liste ou d'une grille. */

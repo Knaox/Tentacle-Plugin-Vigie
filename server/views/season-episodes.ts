@@ -53,9 +53,9 @@ export function seasonEpisodesDocument(
     };
   });
   return {
-    contract: VIEW_CONTRACT, title: seasonName(name, season, t), subtitle: t("episodeCount", { count: episodes.length }),
+    contract: VIEW_CONTRACT, open: null, title: seasonName(name, season, t), subtitle: t("episodeCount", { count: episodes.length }),
     state: { title: `tv:${tmdbId}`, season: String(season) }, refreshMs: items.some((i) => i.badges.some((b) => b.tone === "info")) ? 20_000 : null,
-    toolbar: [], body: [{ kind: "list", total: items.length, items, more: null, select: null,
+    toolbar: [], body: [{ kind: "list", thumb: "square", total: items.length, items, more: null, select: null,
       empty: { icon: null, title: t("noEpisodeDates"), text: null, action: null } }],
   };
 }

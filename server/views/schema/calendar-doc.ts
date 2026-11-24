@@ -46,7 +46,7 @@ export function calendarNodes(page: CalendarPageModel, anchor: string): ViewNode
     events: days.flatMap((d) => d.entries.map((e) => event(d, e))).slice(0, 500),
   });
   if (page.list) {
-    nodes.push({ kind: "actions", items: [
+    nodes.push({ kind: "actions", style: "buttons", items: [
       ...(page.list.past ? [stateAction("past", page.list.past.label, page.list.past.params)] : []),
       stateAction("more", page.list.more.label, page.list.more.params, "secondary"),
     ] });

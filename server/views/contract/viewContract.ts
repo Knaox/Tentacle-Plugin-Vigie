@@ -39,9 +39,12 @@ export const VIEW_CONTRACT = 1;
  * `lang` (fr | en), `client` (web | desktop | mobile | tv), `tz` (fuseau IANA),
  * `screen` (phone | wide), `contract` (la version que l'app sait dessiner),
  * `origin` (l'adresse du serveur Tentacle telle que l'app la joint : une adresse
- * à copier, un webhook à donner). Une clé d'état de ce nom est ignorée.
+ * à copier, un webhook à donner), `fresh` (`1` : la relecture SUIT un geste de
+ * l'utilisateur — un `call` abouti, un geste d'app sur un titre, « Actualiser » :
+ * ne servez pas une copie gardée ; jamais posé par une relecture de fond). Une
+ * clé d'état de ce nom est ignorée.
  */
-export const VIEW_RESERVED_PARAMS = ["lang", "client", "tz", "screen", "contract", "origin"] as const;
+export const VIEW_RESERVED_PARAMS = ["lang", "client", "tz", "screen", "contract", "origin", "fresh"] as const;
 
 /** L'en-tête de toute requête d'une vue : le serveur refuse qu'elle sorte de `/api/plugins/<id>/`. */
 export const VIEW_REQUEST_HEADER = "x-tentacle-view";
@@ -203,6 +206,13 @@ export interface ViewMore {
   params: Record<string, string>;
 }
 
+/** Une vue de l'extension à ouvrir : sa route, son état, en page ou en feuille. */
+export interface ViewOpen {
+  path: string;
+  params: Record<string, string>;
+  as: ViewPresentation;
+}
+
 /** La réponse d'un `call` (un 2xx sans corps JSON vaut `{ ok: true }`). */
 export interface ViewActionResult {
   ok: boolean;
@@ -217,7 +227,7 @@ export interface ViewActionResult {
   /** Remplace le `after` du geste. */
   after: ViewAfter | null;
   /** Une vue à ouvrir ensuite (l'élément créé…). */
-  open: { path: string; params: Record<string, string>; as: ViewPresentation } | null;
+  open: ViewOpen | null;
 }
 
 /** Le bloc `views` du manifeste, LU. */

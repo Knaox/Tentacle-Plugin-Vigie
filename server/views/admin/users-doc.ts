@@ -55,7 +55,7 @@ export function usersNodes(o: UsersOverview, filter: UserFilter, query: string, 
   ];
   if (o.attention.gone.length > 0 || o.attention.orphanSeerr.length > 0) {
     nodes.push({ kind: "section", title: t("admAttentionTitle"), subtitle: null, collapsed: null, actions: [], children: [
-      { kind: "list", total: null, empty: null, more: null, select: null, items: [
+      { kind: "list", thumb: "square", total: null, empty: null, more: null, select: null, items: [
         ...o.attention.gone.map((g) => ({ id: `gone-${g.jellyfinUserId}`, title: g.username, subtitle: t("admGoneTitle"), text: null, image: null, icon: "user" as const,
           badges: [], meta: [t("admGoneRequests", { count: g.activeRequests })], logos: [], progress: null, subject: null, open: null, primary: null, controls: [], detail: [],
           actions: [
@@ -101,7 +101,7 @@ const field = (over: Partial<ViewField> & Pick<ViewField, "key" | "kind" | "labe
 /** La feuille d'un compte : `PUT /admin/users/{id}` par la porte des gestes (la limite y est recalculée). */
 export function userDocument(u: AdminUserRow, defaultLimit: number | null, t: Translate): ViewDocument {
   const mode = limitModeOf(u.dailyLimit);
-  return { contract: VIEW_CONTRACT, title: u.username, subtitle: linkText(u, t), state: { id: u.jellyfinUserId }, refreshMs: null, toolbar: [], body: [
+  return { contract: VIEW_CONTRACT, open: null, title: u.username, subtitle: linkText(u, t), state: { id: u.jellyfinUserId }, refreshMs: null, toolbar: [], body: [
     { kind: "stats", items: [
       { label: t("admStatsToday"), value: String(u.requestsToday), hint: null, tone: "neutral" },
       { label: t("admStatsActive"), value: String(u.activeRequests), hint: null, tone: "neutral" },

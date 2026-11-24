@@ -5,7 +5,9 @@
  * Pendant Rust : `extensions/views/node.rs`.
  */
 
-import type { ViewGridLayout, ViewNode, ViewTab, ViewTextStyle } from "./viewContractNodes";
+import type {
+  ViewActionsStyle, ViewGridLayout, ViewNode, ViewTab, ViewTextStyle, ViewThumb,
+} from "./viewContractNodes";
 import { readAction, readActions, readCallAction } from "./viewActions";
 import { readCalendar, readCarousel, readFacts, readFilters, readStats, readSteps, readTable } from "./viewBlocks";
 import { readFieldsAll } from "./viewFields";
@@ -21,6 +23,8 @@ export const VIEW_MAX_NODES = 1500;
 
 const STYLES: readonly ViewTextStyle[] = ["body", "caption", "title", "heading"];
 const LAYOUTS: readonly ViewGridLayout[] = ["poster", "landscape", "square", "round"];
+const THUMBS: readonly ViewThumb[] = ["square", "poster", "round"];
+const ACTION_STYLES: readonly ViewActionsStyle[] = ["buttons", "tiles"];
 const FORM_ID = /^[A-Za-z0-9_-]{1,40}$/;
 
 /** Les enfants d'un bloc (60 au plus), au niveau `depth`. */
@@ -101,6 +105,7 @@ export function readNode(value: unknown, context: ViewReadContext, depth: number
         empty: readEmpty(v.empty, context),
         more: readMore(v.more),
         select: readSelect(v.select, context),
+        thumb: readEnum(v.thumb, THUMBS) ?? "square",
       };
     case "grid":
       return {
@@ -174,7 +179,7 @@ export function readNode(value: unknown, context: ViewReadContext, depth: number
     }
     case "actions": {
       const items = readActions(v.items, 6, context);
-      return items.length > 0 ? { kind: "actions", items } : null;
+      return items.length > 0 ? { kind: "actions", items, style: readEnum(v.style, ACTION_STYLES) ?? "buttons" } : null;
     }
     case "empty": {
       const empty = readEmpty(v, context);

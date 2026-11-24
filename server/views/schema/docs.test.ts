@@ -36,8 +36,8 @@ test("Découvrir : servi puis relu = construit", () => {
   }, emptyTitleContext(), "web", t);
   const d = doc(discoverNodes(sections));
   assert.deepEqual(readBack(d), plainSpaces(d));
-  assert.equal(d.body[0].kind, "tabs");
-  assert.equal(d.body[0].kind === "tabs" && d.body[0].tabs[3].badge?.label, "99+");
+  assert.equal(d.body[0].kind, "filters");
+  assert.equal(d.body[1].kind === "tabs" && d.body[1].tabs[3].badge?.label, "99+");
 });
 
 test("Catalogue : servi puis relu = construit, la suite par /views/hub/more", () => {

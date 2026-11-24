@@ -71,7 +71,20 @@ test("sans `format`, le document du contrat, relu tel quel par l'app", async () 
   assert.ok(doc);
   assert.equal(doc.title, "Envies");
   assert.deepEqual(doc.state, { tab: "requests", filter: "all" });
-  assert.equal(doc.body[0].kind, "tabs");
+  // La recherche, PUIS les onglets (`HubHeader`) ; aucun lien profond : rien à ouvrir à l'arrivée.
+  assert.equal(doc.body[0].kind, "filters");
+  assert.equal(doc.body[1].kind, "tabs");
+  assert.equal(doc.open, null);
+  await app.close();
+});
+
+test("un lien profond (`?request=tv:…`) : la feuille à ouvrir à l'arrivée, jamais remise dans l'état", async () => {
+  const { app } = await bench();
+  const res = await app.inject({ url: "/api/plugins/seer/views/hub?tab=requests&request=tv:1399&lang=fr&client=desktop&filter=all", headers: { authorization: "Bearer jeton" } });
+  const doc = readViewDocument(res.json(), { pluginId: "seer", imageHosts: IMAGE_HOSTS });
+  assert.ok(doc);
+  assert.deepEqual(doc.open, { path: "/views/seasons", params: { title: "tv:1399" }, as: "sheet" });
+  assert.deepEqual(doc.state, { tab: "requests", filter: "all" });
   await app.close();
 });
 

@@ -12,7 +12,7 @@ import { settingsNodes } from "./settings-doc";
 import { userDocument, usersNodes } from "./users-doc";
 
 const t = translator("fr");
-const doc = (body: ViewNode[]): ViewDocument => ({ contract: VIEW_CONTRACT, title: "Vigie", subtitle: null, state: {}, refreshMs: null, toolbar: [], body });
+const doc = (body: ViewNode[]): ViewDocument => ({ contract: VIEW_CONTRACT, open: null, title: "Vigie", subtitle: null, state: {}, refreshMs: null, toolbar: [], body });
 const user = (over: Partial<AdminUserRow> = {}): AdminUserRow => ({
   jellyfinUserId: "j1", username: "Éloïse", blocked: false, dailyLimit: null, allowMovies: true, allowTv: true, allowAnime: false,
   jellyseerrUserId: 4, jellyseerrLastSync: null, createdAt: null, updatedAt: null, requestsToday: 1, requestsTotal: 9, activeRequests: 2,

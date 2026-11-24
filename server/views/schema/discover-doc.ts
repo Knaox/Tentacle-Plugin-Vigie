@@ -6,6 +6,10 @@ import type { ViewGridItem, ViewNode } from "../contract/viewContractNodes";
 import type { DiscoverSection } from "../models/discover-page";
 import { action, image, stateBand, stateBadge } from "./build";
 import { cardAction, posterGrid } from "./cards-doc";
+import type { ViewIcon } from "../contract/viewContract";
+
+/** Les quatre entrées du catalogue en TUILES à icône (`CatalogEntrances`) : films, séries, animés, filtres. */
+const ENTRANCE_ICONS: Record<string, ViewIcon> = { movies: "film", tv: "tv", anime: "star", filters: "filter" };
 
 function section(title: string, subtitle: string | null, children: ViewNode[]): ViewNode {
   return { kind: "section", title, subtitle, collapsed: null, actions: [], children };
@@ -23,7 +27,7 @@ export function discoverNodes(sections: readonly DiscoverSection[]): ViewNode[] 
           actions: [...(slide.primary ? [cardAction(slide.primary)] : []), action(slide.more)],
         })) };
       case "entrances":
-        return section(s.title, s.subtitle, [{ kind: "actions", items: s.tiles.map((a) => action(a)) }]);
+        return section(s.title, s.subtitle, [{ kind: "actions", style: "tiles", items: s.tiles.map((a) => ({ ...action(a), icon: ENTRANCE_ICONS[a.id] ?? null })) }]);
       case "requests": {
         const strip = s.strip;
         if (strip.kind === "howItWorks") {
@@ -58,7 +62,7 @@ export function discoverNodes(sections: readonly DiscoverSection[]): ViewNode[] 
           items: s.tiles.map((tile) => ({ id: tile.open.id, title: tile.label, subtitle: null, image: null, badges: [], band: null, lines: [],
             logos: [], progress: null, rating: null, subject: null, open: action(tile.open), primary: null, actions: [] })) }]);
       case "browseAll":
-        return { kind: "actions", items: [action(s.action)] };
+        return { kind: "actions", style: "buttons", items: [action(s.action)] };
     }
   });
 }

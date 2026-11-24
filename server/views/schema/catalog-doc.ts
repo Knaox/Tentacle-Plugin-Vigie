@@ -40,14 +40,14 @@ export function filterSections(sheet: FilterSheetModel): ViewFilterSection[] {
 
 export function catalogNodes(page: CatalogPageModel): ViewNode[] {
   const nodes: ViewNode[] = [];
-  if (page.back) nodes.push({ kind: "actions", items: [action(page.back)] });
+  if (page.back) nodes.push({ kind: "actions", style: "buttons", items: [action(page.back)] });
   nodes.push({ kind: "text", text: page.title, style: "heading", tone: "neutral", clamp: null });
   if (page.count) nodes.push({ kind: "text", text: page.count, style: "caption", tone: "neutral", clamp: null });
   nodes.push({ kind: "tabs", param: "type", style: "segmented", selected: page.types.find((t) => t.selected)?.value ?? null,
     tabs: page.types.map((t) => ({ value: t.value, label: t.label, badge: null })) });
   nodes.push({ kind: "filters", live: false, resultCount: page.total, sections: filterSections(page.filters) });
   if (page.pills.length > 0) {
-    nodes.push({ kind: "actions", items: [
+    nodes.push({ kind: "actions", style: "buttons", items: [
       // Un bloc `actions` en garde six : cinq puces, puis « Tout effacer ».
       ...page.pills.slice(0, 5).map((p, i) => stateAction(`pill-${i}`, p.label, { ...p.remove, page: "" })),
       ...(page.clearAll ? [stateAction("clear", page.clearAll.label, { ...page.clearAll.params, page: "" }, "secondary")] : []),
@@ -87,7 +87,7 @@ export function searchNodes(page: SearchPageModel): ViewNode[] {
   for (const group of [page.movies, page.series]) {
     if (group) nodes.push({ kind: "section", title: group.title, subtitle: null, collapsed: null, actions: [], children: [posterGrid(group.cards, false)] });
   }
-  if (page.more) nodes.push({ kind: "actions", items: [stateAction("more", page.more.label, page.more.params, "secondary")] });
+  if (page.more) nodes.push({ kind: "actions", style: "buttons", items: [stateAction("more", page.more.label, page.more.params, "secondary")] });
   if (page.empty) nodes.push({ kind: "empty", empty: empty(page.empty)! });
   return nodes;
 }
