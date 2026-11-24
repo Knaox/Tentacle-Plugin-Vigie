@@ -16680,8 +16680,6 @@ function image(url, alt = null) {
   return url ? { url, auth: false, alt } : null;
 }
 var titleKey2 = (t) => `${t.mediaType}:${t.tmdbId}`;
-var TONE = { brand: "info", info: "info", success: "success", warning: "warning", error: "danger", muted: "neutral" };
-var tone = (t) => TONE[t];
 var STATE_TONE = {
   requested: "info",
   downloading: "info",
@@ -17256,15 +17254,16 @@ function requestAction2(a, title) {
 }
 function row(r) {
   const [open, ...rest] = r.menu;
-  const meta = [r.requested, r.detail?.text, r.gaps, r.error, r.nextRelease?.label].filter((x) => Boolean(x));
+  const meta = [r.requested, r.gaps, r.error, r.nextRelease?.label].filter((x) => Boolean(x));
   return {
     id: r.id,
     title: r.title,
     subtitle: r.subtitle,
-    text: null,
     image: image(r.posterUrl, r.title),
     icon: null,
-    badges: [stateBadge2(r.state), ...r.detail ? [{ label: r.detail.text, tone: tone(r.detail.tone) }] : []].filter((b) => b !== null).slice(0, 4),
+    // La phrase de l'état À CÔTÉ de sa pastille (`RequestRow`), jamais une seconde pastille ni une redite dans la méta.
+    text: r.detail?.text ?? null,
+    badges: [stateBadge2(r.state)].filter((b) => b !== null),
     meta,
     logos: [],
     progress: progress(r.progress),
@@ -17289,42 +17288,33 @@ function requestsNodes(page, t) {
     });
   }
   if (page.filters.length > 0) {
-    nodes.push({ kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [
-      {
-        key: "filter",
-        kind: "select",
-        label: t("requestsScope"),
-        hint: null,
-        placeholder: null,
-        required: false,
-        secretSet: false,
-        value: page.filters.find((c) => c.selected)?.value ?? "all",
-        min: null,
-        max: null,
-        step: null,
-        debounceMs: null,
-        change: null,
-        options: page.filters.map((c) => ({ value: c.value, label: c.count != null ? `${c.label} (${c.count})` : c.label, hint: null, image: null, disabled: false }))
-      },
-      ...page.types ? [{
-        key: "type",
-        kind: "select",
-        label: t("mediaType"),
-        hint: null,
-        placeholder: null,
-        required: false,
-        secretSet: false,
-        value: page.types.find((c) => c.selected)?.value ?? "all",
-        min: null,
-        max: null,
-        step: null,
-        debounceMs: null,
-        change: null,
-        options: [
-          { value: "all", label: t("filterAllType"), hint: null, image: null, disabled: false },
-          ...page.types.map((c) => ({ value: c.value, label: c.label, hint: null, image: null, disabled: false }))
+    nodes.push({
+      kind: "tabs",
+      sticky: false,
+      param: "filter",
+      style: "segmented",
+      selected: page.filters.find((c) => c.selected)?.value ?? "all",
+      tabs: page.filters.map((c) => ({
+        value: c.value,
+        label: c.label,
+        icon: null,
+        badge: c.count != null ? { label: String(c.count), tone: "neutral" } : null
+      }))
+    });
+    if (page.types) {
+      nodes.push({
+        kind: "tabs",
+        sticky: false,
+        param: "type",
+        style: "segmented",
+        selected: page.types.find((c) => c.selected)?.value ?? "all",
+        tabs: [
+          { value: "all", label: t("filterAllType"), badge: null, icon: null },
+          ...page.types.map((c) => ({ value: c.value, label: c.label, badge: null, icon: null }))
         ]
-      }] : [],
+      });
+    }
+    nodes.push({ kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [
       {
         key: "q",
         kind: "search",
@@ -18655,8 +18645,8 @@ function registerAdminRoutes(app, config, requireAdmin, langOf) {
 }
 
 // server/views/admin/profiles-doc.ts
-var patch = (id, label, body, tone2 = "quiet", confirm2 = null) => ({ id, label, icon: null, tone: tone2, confirm: confirm2, disabled: false, do: { kind: "call", method: "PATCH", path: "/views/admin/config", params: {}, body, after: "refresh" } });
-var sheet = (id, label, params, tone2 = "quiet") => ({ id, label, icon: null, tone: tone2, confirm: null, disabled: false, do: { kind: "view", path: "/views/admin/profile", params, as: "sheet" } });
+var patch = (id, label, body, tone = "quiet", confirm2 = null) => ({ id, label, icon: null, tone, confirm: confirm2, disabled: false, do: { kind: "call", method: "PATCH", path: "/views/admin/config", params: {}, body, after: "refresh" } });
+var sheet = (id, label, params, tone = "quiet") => ({ id, label, icon: null, tone, confirm: null, disabled: false, do: { kind: "view", path: "/views/admin/profile", params, as: "sheet" } });
 var TARGET_KEY = { all: "admTargetAll", movie: "admTargetMovie", tv: "admTargetTv", anime: "admTargetAnime" };
 function profilesNodes(config, options, t) {
   const profiles = config.profiles ?? [];
@@ -18857,7 +18847,7 @@ function settingsNodes(config, health, specialSeasons, t) {
 }
 
 // server/views/admin/users-doc.ts
-var call = (id, label, method, path, op, tone2 = "quiet", confirm2 = null, body = {}) => ({ id, label, icon: null, tone: tone2, confirm: confirm2, disabled: false, do: { kind: "call", method, path: `/views/act${path}`, params: {}, body: { ...body, [FEEDBACK_KEY]: op }, after: "refresh" } });
+var call = (id, label, method, path, op, tone = "quiet", confirm2 = null, body = {}) => ({ id, label, icon: null, tone, confirm: confirm2, disabled: false, do: { kind: "call", method, path: `/views/act${path}`, params: {}, body: { ...body, [FEEDBACK_KEY]: op }, after: "refresh" } });
 var ask = (title, text3, confirm2) => ({ title, text: text3, confirm: confirm2, fields: [] });
 var enc2 = encodeURIComponent;
 function linkText(u, t) {
