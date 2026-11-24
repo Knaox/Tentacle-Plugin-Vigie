@@ -14,8 +14,8 @@ import { readFieldsAll } from "./viewFields";
 import { readEmpty, readGridItem, readItems, readListItem, readMore, readSelect, readTotal } from "./viewItems";
 import { readImage, readLogos, type ViewReadContext } from "./viewMedia";
 import {
-  isRecord, readBadge, readBadges, readEnum, readKey, readLine, readLines, readList, readNumber, readParagraphs,
-  readProgress, readTitleKey, readTone,
+  isRecord, readBadge, readBadges, readEnum, readIcon, readKey, readLine, readLines, readList, readNumber,
+  readParagraphs, readProgress, readTitleKey, readTone,
 } from "./viewText";
 
 export const VIEW_MAX_DEPTH = 6;
@@ -36,7 +36,7 @@ export function readChildren(value: unknown, context: ViewReadContext, depth: nu
 function readTab(value: unknown): ViewTab | null {
   if (!isRecord(value) || typeof value.value !== "string" || value.value.length > 200) return null;
   const label = readLine(value.label, 40);
-  return label ? { value: value.value, label, badge: readBadge(value.badge) } : null;
+  return label ? { value: value.value, label, badge: readBadge(value.badge), icon: readIcon(value.icon) } : null;
 }
 
 /** Un nombre de lignes avant « Lire la suite » : 1 à 20, entier. */
@@ -95,7 +95,8 @@ export function readNode(value: unknown, context: ViewReadContext, depth: number
       const tabs = readList(v.tabs, 12, readTab);
       if (!param || tabs.length < 2) return null;
       const selected = typeof v.selected === "string" && tabs.some((tab) => tab.value === v.selected) ? v.selected : null;
-      return { kind: "tabs", param, style: v.style === "segmented" ? "segmented" : "tabs", selected, tabs };
+      const style = v.style === "segmented" ? "segmented" : "tabs";
+      return { kind: "tabs", param, style, selected, tabs, sticky: v.sticky === true };
     }
     case "list":
       return {

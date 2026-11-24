@@ -43,8 +43,8 @@ export function catalogNodes(page: CatalogPageModel): ViewNode[] {
   if (page.back) nodes.push({ kind: "actions", style: "buttons", items: [action(page.back)] });
   nodes.push({ kind: "text", text: page.title, style: "heading", tone: "neutral", clamp: null });
   if (page.count) nodes.push({ kind: "text", text: page.count, style: "caption", tone: "neutral", clamp: null });
-  nodes.push({ kind: "tabs", param: "type", style: "segmented", selected: page.types.find((t) => t.selected)?.value ?? null,
-    tabs: page.types.map((t) => ({ value: t.value, label: t.label, badge: null })) });
+  nodes.push({ kind: "tabs", sticky: false, param: "type", style: "segmented", selected: page.types.find((t) => t.selected)?.value ?? null,
+    tabs: page.types.map((t) => ({ value: t.value, label: t.label, badge: null, icon: null })) });
   nodes.push({ kind: "filters", live: false, resultCount: page.total, sections: filterSections(page.filters) });
   if (page.pills.length > 0) {
     nodes.push({ kind: "actions", style: "buttons", items: [

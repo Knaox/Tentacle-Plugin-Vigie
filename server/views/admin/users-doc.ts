@@ -71,8 +71,8 @@ export function usersNodes(o: UsersOverview, filter: UserFilter, query: string, 
   }
   const shown = filterUsers(o.users, filter, query);
   nodes.push(
-    { kind: "tabs", param: "users", style: "segmented", selected: filter,
-      tabs: USER_FILTERS.map((f) => ({ value: f, label: t(`admFilter${f[0].toUpperCase()}${f.slice(1)}${f === "unlinked" ? "Short" : ""}`), badge: { label: String(counts[f]), tone: "neutral" } })) },
+    { kind: "tabs", sticky: false, param: "users", style: "segmented", selected: filter,
+      tabs: USER_FILTERS.map((f) => ({ value: f, label: t(`admFilter${f[0].toUpperCase()}${f.slice(1)}${f === "unlinked" ? "Short" : ""}`), badge: { label: String(counts[f]), tone: "neutral" }, icon: null })) },
     { kind: "filters", live: true, resultCount: shown.length, sections: [{ title: null, summary: null, collapsed: false, fields: [{
       key: "uq", kind: "search", label: t("admUsersSearch"), hint: null, placeholder: t("admUsersSearch"), required: false, secretSet: false,
       value: query, options: [], min: null, max: null, step: null, debounceMs: 150, change: null }] }] },

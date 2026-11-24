@@ -38,6 +38,7 @@ test("Découvrir : servi puis relu = construit", () => {
   assert.deepEqual(readBack(d), plainSpaces(d));
   assert.equal(d.body[0].kind, "filters");
   assert.equal(d.body[1].kind === "tabs" && d.body[1].tabs[3].badge?.label, "99+");
+  assert.equal(d.body[1].kind === "tabs" && d.body[1].sticky && d.body[1].tabs[0].icon, "compass", "accrochés, à icône");
 });
 
 test("Catalogue : servi puis relu = construit, la suite par /views/hub/more", () => {

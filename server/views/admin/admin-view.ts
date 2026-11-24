@@ -59,10 +59,10 @@ export async function adminView(app: FastifyInstance, request: FastifyRequest, c
     body: [
       { kind: "header", title: "Vigie", subtitle: shown !== DEFAULT_NAV_LABEL ? t("admTabShownAs", { label: shown }) : t("admSubtitle"),
         image: null, backdrop: null, meta: [], text: null, badges: [status], logos: [], subject: null, open: null, actions: [] },
-      { kind: "tabs", param: "tab", style: "segmented", selected: tab, tabs: [
-        { value: "settings", label: t("admTabSettings"), badge: null },
-        { value: "users", label: t("admTabUsers"), badge: null },
-        { value: "profiles", label: t("admTabProfiles"), badge: null },
+      { kind: "tabs", sticky: false, param: "tab", style: "segmented", selected: tab, tabs: [
+        { value: "settings", label: t("admTabSettings"), badge: null, icon: null },
+        { value: "users", label: t("admTabUsers"), badge: null, icon: null },
+        { value: "profiles", label: t("admTabProfiles"), badge: null, icon: null },
       ] },
       ...body,
     ],

@@ -20,7 +20,7 @@ export function discoverNodes(sections: readonly DiscoverSection[]): ViewNode[] 
     switch (s.kind) {
       case "hero":
         return { kind: "carousel", slides: s.slides.map((slide) => ({
-          id: slide.key, title: slide.name, subtitle: slide.meta, text: slide.overview,
+          id: slide.key, eyebrow: s.eyebrow, title: slide.name, subtitle: slide.meta, text: slide.overview,
           backdrop: image(slide.backdropUrl, slide.name), poster: image(slide.posterUrl, slide.name),
           badges: slide.stateLabel ? [{ label: slide.stateLabel, tone: "info" as const }] : [],
           subject: slide.key, open: action(slide.more),

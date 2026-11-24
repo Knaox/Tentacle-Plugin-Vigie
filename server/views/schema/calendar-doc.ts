@@ -30,11 +30,11 @@ function event(day: DayModel, e: CalendarEntryModel): ViewCalendarEvent {
 
 export function calendarNodes(page: CalendarPageModel, anchor: string): ViewNode[] {
   const nodes: ViewNode[] = [
-    { kind: "tabs", param: "scope", style: "segmented", selected: page.scope.options.find((o) => o.selected)?.value ?? null,
-      tabs: page.scope.options.map((o) => ({ value: o.value, label: o.label, badge: null })) },
+    { kind: "tabs", sticky: false, param: "scope", style: "segmented", selected: page.scope.options.find((o) => o.selected)?.value ?? null,
+      tabs: page.scope.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null })) },
     { kind: "text", text: page.scope.hint, style: "caption", tone: "neutral", clamp: null },
-    { kind: "tabs", param: "layout", style: "segmented", selected: page.layout.options.find((o) => o.selected)?.value ?? null,
-      tabs: page.layout.options.map((o) => ({ value: o.value, label: o.label, badge: null })) },
+    { kind: "tabs", sticky: false, param: "layout", style: "segmented", selected: page.layout.options.find((o) => o.selected)?.value ?? null,
+      tabs: page.layout.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null })) },
     { kind: "filters", live: false, resultCount: null, sections: filterSections(page.filters) },
   ];
   if (page.building) nodes.push({ kind: "notice", tone: "info", title: null, text: page.building, actions: [] });

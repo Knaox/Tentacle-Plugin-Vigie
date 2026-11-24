@@ -29,8 +29,8 @@ export function personDocument(p: PersonPageModel, state: Record<string, string>
   ];
   if (p.bio) body.push({ kind: "text", text: p.bio.text, style: "body", tone: "neutral", clamp: 5 });
   body.push(section(`${p.filmography.title} (${p.filmography.count})`, [
-    { kind: "tabs", param: p.filmography.filter.param, style: "segmented", selected: p.filmography.filter.options.find((o) => o.selected)?.value ?? null,
-      tabs: p.filmography.filter.options.map((o) => ({ value: o.value, label: o.label, badge: null })) },
+    { kind: "tabs", sticky: false, param: p.filmography.filter.param, style: "segmented", selected: p.filmography.filter.options.find((o) => o.selected)?.value ?? null,
+      tabs: p.filmography.filter.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null })) },
     posterGrid(p.filmography.cards, false),
   ]));
   return doc(p.name, p.department, state, body);

@@ -101,6 +101,8 @@ export interface ViewTab {
   value: string;
   label: string;
   badge: ViewBadge | null;
+  /** L'icône posée devant le libellé (liste fermée des icônes), sinon rien. */
+  icon: ViewIcon | null;
 }
 
 export type ViewStepState = "done" | "current" | "todo" | "error";
@@ -127,6 +129,8 @@ export interface ViewFact {
 
 export interface ViewSlide {
   id: string;
+  /** Le surtitre au-dessus du titre (« Tendance cette semaine », 60), sinon rien. */
+  eyebrow: string | null;
   title: string;
   subtitle: string | null;
   text: string | null;
@@ -174,7 +178,8 @@ export type ViewNode =
   | { kind: "section"; title: string | null; subtitle: string | null; collapsed: boolean | null; actions: ViewAction[]; children: ViewNode[] }
   | { kind: "columns"; children: ViewNode[] }
   | { kind: "header"; title: string; subtitle: string | null; image: ViewImage | null; backdrop: ViewImage | null; meta: string[]; text: string | null; badges: ViewBadge[]; logos: ViewLogo[]; subject: ViewTitleKey | null; open: ViewAction | null; actions: ViewAction[] }
-  | { kind: "tabs"; param: string; style: "tabs" | "segmented"; selected: string | null; tabs: ViewTab[] }
+  /** `sticky` : la barre reste accrochée en haut de la page au défilement (faux par défaut). */
+  | { kind: "tabs"; param: string; style: "tabs" | "segmented"; selected: string | null; tabs: ViewTab[]; sticky: boolean }
   | { kind: "list"; total: number | null; items: ViewListItem[]; empty: ViewEmpty | null; more: ViewMore | null; select: ViewSelect | null; thumb: ViewThumb }
   | { kind: "grid"; layout: ViewGridLayout; row: boolean; total: number | null; items: ViewGridItem[]; empty: ViewEmpty | null; more: ViewMore | null; select: ViewSelect | null; seeAll: ViewAction | null }
   | { kind: "carousel"; slides: ViewSlide[] }

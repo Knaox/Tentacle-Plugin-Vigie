@@ -9,9 +9,12 @@
  * page…) est renvoyé tel que lu : l'app le repose à chaque relecture.
  */
 
-import { VIEW_CONTRACT, type ViewOpen } from "../contract/viewContract";
+import { VIEW_CONTRACT, type ViewIcon, type ViewOpen } from "../contract/viewContract";
 import type { ViewDocument, ViewNode } from "../contract/viewContractNodes";
 import type { HubHeaderModel } from "../models/hub-header";
+
+/** Les icônes des onglets du hub, comme la référence (`HubHeader`). */
+const TAB_ICONS: Record<string, ViewIcon> = { discover: "compass", catalog: "layers", requests: "list", calendar: "calendar" };
 
 export function hubDocument(
   header: HubHeaderModel,
@@ -28,8 +31,10 @@ export function hubDocument(
       required: false, secretSet: false, value: header.search.value, options: [], min: null, max: null, step: null,
       debounceMs: 220, change: null,
     }] }] },
-    { kind: "tabs", param: header.tabParam, style: "tabs", selected: shown === "search" ? null : shown,
-      tabs: header.tabs.map((t) => ({ value: t.value, label: t.label, badge: t.badge ? { label: t.badge, tone: "info" } : null })) },
+    // Accrochés sous la barre du haut au défilement (`HubHeader` : `sticky top-0`), chacun à son icône.
+    { kind: "tabs", sticky: true, param: header.tabParam, style: "tabs", selected: shown === "search" ? null : shown,
+      tabs: header.tabs.map((t) => ({ value: t.value, label: t.label, icon: TAB_ICONS[t.value] ?? null,
+        badge: t.badge ? { label: t.badge, tone: "info" } : null })) },
   ];
   return {
     contract: VIEW_CONTRACT,

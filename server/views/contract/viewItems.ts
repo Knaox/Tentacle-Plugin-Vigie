@@ -141,6 +141,7 @@ export function readSlide(value: unknown, context: ViewReadContext): ViewSlide |
   if (!id || !title) return null;
   return {
     id,
+    eyebrow: readLine(value.eyebrow, 60),
     title,
     subtitle: readLine(value.subtitle, 200),
     text: readParagraphs(value.text, 600),

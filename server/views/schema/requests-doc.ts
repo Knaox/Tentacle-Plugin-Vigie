@@ -40,8 +40,8 @@ function row(r: RequestRowModel): ViewListItem {
 export function requestsNodes(page: RequestsPageModel, t: Translate): ViewNode[] {
   const nodes: ViewNode[] = [];
   if (page.scope) {
-    nodes.push({ kind: "tabs", param: "scope", style: "segmented", selected: page.scope.value,
-      tabs: page.scope.options.map((o) => ({ value: o.value, label: o.label, badge: null })) });
+    nodes.push({ kind: "tabs", sticky: false, param: "scope", style: "segmented", selected: page.scope.value,
+      tabs: page.scope.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null })) });
   }
   if (page.filters.length > 0) {
     nodes.push({ kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [
