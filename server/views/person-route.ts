@@ -8,6 +8,8 @@ import { personPage } from "./models/person-page";
 import { oneOf } from "./params";
 import { selfFetch } from "./sources/self-fetch";
 import { loadTitleContext } from "./sources/title-context";
+import { withChannels } from "./sources/channels";
+import { filmography } from "../../src/person/filmography";
 import { translator } from "./text";
 import { personDocument } from "./schema/sheets-doc";
 import { toWire } from "./schema/wire";
@@ -26,7 +28,9 @@ export async function personView(app: FastifyInstance, request: FastifyRequest, 
     fetch.get<PersonCredits>(`/seerr/api/v1/person/${id}/combined_credits`, lang),
   ]);
   const filter = oneOf(query.type, ["all", "movie", "tv"] as const, "all");
-  const model = personPage(detail, credits, filter, titles, ctx.platform, translator(ctx.lang));
+  // La sortie de chaque titre de la filmographie (« En streaming · 2008 »), en un appel.
+  const lit = detail ? await withChannels(fetch, titles, filmography(credits ?? undefined, detail.knownForDepartment), ctx, translator(ctx.lang)) : titles;
+  const model = personPage(detail, credits, filter, lit, ctx.platform, translator(ctx.lang));
   if (query.format === "model" || !model) return { view: "person", model };
   return toWire(personDocument(model, { id: String(id), ...(filter !== "all" ? { type: filter } : {}) }));
 }

@@ -76,8 +76,12 @@ export function seasonPick(
   const free = rows.filter((r) => r.free);
   const usable = profilesFor(profiles, "tv", isAnime);
   const fields: FieldModel[] = free.length === 0 ? [] : [
-    { kind: "checkboxes", key: "seasons", label: t("seasonsTitle"), hint: t("quickSeasonsHint"),
-      options: free.map((r) => ({ value: r.number, label: r.name, checked: false, disabled: false, hint: r.detail })) },
+    // Toutes les saisons, comme `QuickSeasonsSheet` : les libres à cocher (leurs épisodes en aide), les prises
+    // VERROUILLÉES avec leur état en aide (l'app le pose à droite, en pastille).
+    // Sans aide : la feuille la dit déjà en tête (`QuickSeasonsSheet` ne la répète pas sous la liste).
+    { kind: "checkboxes", key: "seasons", label: t("seasonsTitle"),
+      options: rows.map((r) => ({ value: r.number, label: r.name, checked: false, disabled: !r.free,
+        hint: r.free ? r.detail : (r.state?.label ?? r.detail) })) },
     ...(usable.length > 0 ? [{ kind: "select" as const, key: "profileId", label: t("profileLabel"), value: defaultProfileId,
       options: usable.map((p) => ({ value: p.id, label: p.name })) }] : []),
   ];

@@ -12,6 +12,7 @@
  * d'un geste (`masked=hide`) sans nouvelle requête à Jellyseerr.
  */
 
+import { channelCaption } from "./poster-card";
 import type { SearchPerson, VigieSearchResponse } from "../../../src/api/types-search";
 import { countMasked, withoutMasked } from "../../../src/search/masked";
 import { tmdbImage } from "../format";
@@ -32,7 +33,7 @@ export interface PersonChip {
 }
 
 export type TopResult =
-  | { kind: "media"; label: string; card: PosterCardModel; backdropUrl: string | null; overview: string | null }
+  | { kind: "media"; label: string; card: PosterCardModel; backdropUrl: string | null; overview: string | null; typeLabel: string; moreInfo: string }
   | { kind: "person"; label: string; person: PersonChip; works: PosterCardModel[]; more: ActionModel };
 
 export interface SearchPageModel {
@@ -70,13 +71,14 @@ export function searchPage(raw: VigieSearchResponse, hideMasked: boolean, titles
   const data = hideMasked ? withoutMasked(raw) : raw;
   const card = (quick: boolean) => (item: VigieSearchResponse["movies"][number]) => posterCard({
     item, status: titles.statusOf(item), marks: titles.marksOf(`${item.mediaType}:${item.id}`),
-    caption: null, maskedAllowed: titles.maskedAllowed, quickRequest: quick,
+    caption: channelCaption(titles, item), maskedAllowed: titles.maskedAllowed, quickRequest: quick,
   }, platform, t);
 
   let top: TopResult | null = null;
   if (data.top?.kind === "media") {
     const item = data.top.item;
-    top = { kind: "media", label: t("topResult"), card: card(true)(item), backdropUrl: tmdbImage(item.backdropPath, "w1280"), overview: item.overview ?? null };
+    top = { kind: "media", label: t("topResult"), card: card(true)(item), backdropUrl: tmdbImage(item.backdropPath, "w1280"), overview: item.overview ?? null,
+      typeLabel: t(item.mediaType === "tv" ? "typeSeries" : "typeMovie"), moreInfo: t("moreInfo") };
   } else if (data.top?.kind === "person") {
     const person = personChip(data.top.person, t);
     top = { kind: "person", label: t("topResult"), person,

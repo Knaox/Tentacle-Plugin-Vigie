@@ -23,18 +23,20 @@ export function image(url: string | null | undefined, alt: string | null = null)
 
 export const titleKey = (t: TitleRef) => `${t.mediaType}:${t.tmdbId}`;
 
-const TONE: Record<Tone, ViewTone> = { brand: "info", info: "info", success: "success", warning: "warning", error: "danger", muted: "neutral" };
+const TONE: Record<Tone, ViewTone> = { brand: "brand", info: "info", success: "success", warning: "warning", error: "danger", muted: "neutral" };
 export const tone = (t: Tone): ViewTone => TONE[t];
 
 /** La teinte de chaque état : la couleur ne dit QUE l'état (demandé, en route, bloqué, là). */
+// `requested` au violet de la marque (`--vg-requested`, ton `brand` du contrat), `partial` au vert (`--vg-partial`).
 const STATE_TONE: Record<StateBadgeModel["state"], ViewTone> = {
-  requested: "info", downloading: "info", importing: "info", stalled: "warning", available: "success", partial: "warning",
+  requested: "brand", downloading: "info", importing: "info", stalled: "warning", available: "success", partial: "success",
 };
 
 export function stateBadge(state: StateBadgeModel | null, short = false): ViewBadge | null {
   if (!state) return null;
   const label = short ? state.shortLabel : state.label;
-  return { label: state.percent != null ? `${label} · ${state.percent} %` : label, tone: STATE_TONE[state.state] };
+  // L'icône de l'état devant son mot (`StateBadge`, variante `chip`).
+  return { label: state.percent != null ? `${label} · ${state.percent} %` : label, tone: STATE_TONE[state.state], icon: STATE_ICON[state.state] };
 }
 
 /** L'icône du bandeau d'une affiche (`StateBadge`, variante `band`), dans la liste fermée du contrat. */
@@ -114,7 +116,8 @@ export function callDo(method: "GET" | "POST" | "PUT" | "DELETE", path: string, 
 
 /** Une action du modèle, dans le contrat. `op` : les mots de son résultat. */
 export function action(a: ActionModel, op: FeedbackOp | null = null): ViewAction {
-  const base = { id: a.id, label: a.label, icon: null, tone: STYLE[a.style], disabled: false };
+  const base = { id: a.id, label: a.label, icon: null, tone: STYLE[a.style], disabled: false,
+    ...(a.pressed !== undefined ? { pressed: a.pressed } : {}) };
   switch (a.kind) {
     case "call":
       return { ...base, confirm: confirm(a.confirm), do: callDo(a.method, a.path, a.body, op) };

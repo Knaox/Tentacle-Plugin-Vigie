@@ -46,19 +46,20 @@ export function requestsNodes(page: RequestsPageModel, t: Translate): ViewNode[]
       tabs: page.scope.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null })) });
   }
   if (page.filters.length > 0) {
-    // Les pastilles de la référence (`RequestsToolbar`) : l'état avec son compte, le type, puis la recherche.
-    nodes.push({ kind: "tabs", sticky: false, param: "filter", style: "segmented", selected: page.filters.find((c) => c.selected)?.value ?? "all",
+    // Les pastilles de la référence (`RequestsToolbar`) : l'état avec son compte, seul sur sa rangée ; puis la
+    // recherche et le type, côte à côte (une rangée d'outils chez l'app).
+    nodes.push({ kind: "tabs", sticky: false, param: "filter", style: "pills", selected: page.filters.find((c) => c.selected)?.value ?? "all",
       tabs: page.filters.map((c) => ({ value: c.value, label: c.label, icon: null,
         badge: c.count != null ? { label: String(c.count), tone: "neutral" as const } : null })) });
+    nodes.push({ kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [
+      { key: "q", kind: "search", label: page.search.placeholder, hint: null, placeholder: page.search.placeholder, required: false,
+        secretSet: false, value: page.search.value, options: [], min: null, max: null, step: null, debounceMs: 220, change: null },
+    ] }] });
     if (page.types) {
       nodes.push({ kind: "tabs", sticky: false, param: "type", style: "segmented", selected: page.types.find((c) => c.selected)?.value ?? "all",
         tabs: [{ value: "all", label: t("filterAllType"), badge: null, icon: null },
           ...page.types.map((c) => ({ value: c.value, label: c.label, badge: null, icon: null }))] });
     }
-    nodes.push({ kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [
-      { key: "q", kind: "search", label: page.search.placeholder, hint: null, placeholder: page.search.placeholder, required: false,
-        secretSet: false, value: page.search.value, options: [], min: null, max: null, step: null, debounceMs: 220, change: null },
-    ] }] });
   }
   // Le libellé garde son gabarit `{count}` (« Supprimer ({count}) ») : l'app le remplit du nombre d'éléments choisis.
   const select = { actions: page.bulk.actions.map((a) => (

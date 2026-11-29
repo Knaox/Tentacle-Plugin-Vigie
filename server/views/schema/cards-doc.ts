@@ -20,8 +20,10 @@ export function gridItem(card: PosterCardModel): ViewGridItem {
   return {
     id: card.key,
     title: card.name,
-    subtitle: card.year || null,
+    // « En streaming · 2008 » : la sortie, puis l'année (`ChannelLine` du bundle).
+    subtitle: [card.channel, card.year].filter(Boolean).join(" · ") || null,
     image: image(card.imageUrl, card.name),
+    backdrop: image(card.backdropUrl, card.name),
     badges: card.marks.slice(0, 4).map((m) => ({ label: m, tone: "neutral" as const })),
     band: stateBand(card.state),
     lines: [card.caption, card.masked].filter((x): x is string => Boolean(x)),

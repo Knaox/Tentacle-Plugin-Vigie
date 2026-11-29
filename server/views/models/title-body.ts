@@ -11,6 +11,7 @@
  * l'ordre où elle se regarde) et les titres semblables.
  */
 
+import { channelCaption } from "./poster-card";
 import type { SeerrMovieDetail, SeerrSearchResult, SeerrTvDetail } from "../../../src/api/types";
 import type { AvailabilityVerdict, SeriesEpisodeStates } from "../../../src/api/types-releases";
 import { partsHere, sortParts } from "../../../src/utils/collection";
@@ -33,7 +34,7 @@ const TV_STATUS_KEY: Record<string, string> = {
 };
 
 export interface TitleBodyModel {
-  synopsis: { tagline: string | null; text: string; collapsedAt: number } | null;
+  synopsis: { title: string; tagline: string | null; text: string; collapsedAt: number } | null;
   nextEpisode: { title: string; code: string; name: string; when: string; open: ActionModel } | null;
   seasons: { title: string; hint: string | null; items: Array<{ number: number; name: string; detail: string; state: StateBadgeModel | null }> } | null;
   cast: { title: string; people: Array<{ name: string; role: string | null; imageUrl: string | null; open: ActionModel }> } | null;
@@ -65,7 +66,7 @@ export function titleBody(input: BodyInput, titles: TitleContext, ctx: ViewConte
   const tv = mediaType === "tv" ? (detail as SeerrTvDetail) : null;
   const movie = mediaType === "movie" ? (detail as SeerrMovieDetail) : null;
   const card = (item: SeerrSearchResult) => posterCard({ item, status: titles.statusOf(item),
-    marks: titles.marksOf(`${item.mediaType}:${item.id}`), caption: null, maskedAllowed: titles.maskedAllowed, quickRequest: true }, ctx.platform, t);
+    marks: titles.marksOf(`${item.mediaType}:${item.id}`), caption: channelCaption(titles, item), maskedAllowed: titles.maskedAllowed, quickRequest: true }, ctx.platform, t);
 
   const next = tv?.nextEpisodeToAir;
   const nextDay = next?.airDate ?? null;
@@ -88,7 +89,7 @@ export function titleBody(input: BodyInput, titles: TitleContext, ctx: ViewConte
   const releaseText = input.verdict ? releaseLines(input.verdict, ctx, t) : [];
 
   return {
-    synopsis: detail.overview ? { tagline: detail.tagline ? `« ${detail.tagline} »` : null, text: detail.overview, collapsedAt: 260 } : null,
+    synopsis: detail.overview ? { title: t("synopsisTitle"), tagline: detail.tagline ? `« ${detail.tagline} »` : null, text: detail.overview, collapsedAt: 260 } : null,
     nextEpisode: next && nextDay ? {
       title: t("nextEpisodeTitle"),
       code: `S${next.seasonNumber}E${next.episodeNumber}`,

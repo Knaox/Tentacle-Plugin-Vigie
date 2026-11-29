@@ -21,6 +21,7 @@ import { oneOf, text } from "./params";
 import { readCalendarParams, readRequestsParams } from "./read-params";
 import { loadCalendarData } from "./sources/calendar-source";
 import { loadCatalogPage } from "./sources/catalog-source";
+import { withChannels } from "./sources/channels";
 import type { Provider } from "./models/calendar-entry";
 import { regionForLanguage } from "../../src/utils/region";
 import { loadDiscoverData } from "./sources/discover-source";
@@ -57,8 +58,10 @@ async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubT
   const t = translator(ctx.lang);
   switch (tab) {
     case "discover": {
-      const titles = await loadTitleContext(fetch);
-      const model = discoverPage(await loadDiscoverData(fetch, titles, ctx, t), titles, ctx.platform, t);
+      const base = await loadTitleContext(fetch);
+      const data = await loadDiscoverData(fetch, base, ctx, t);
+      const titles = await withChannels(fetch, base, Object.values(data.rails).flat(), ctx, t);
+      const model = discoverPage(data, titles, ctx.platform, t);
       return { model, nodes: discoverNodes(model), refreshMs: 60_000 };
     }
     case "requests": {
@@ -78,7 +81,8 @@ async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubT
         loadCatalogPage(fetch, params, ctx),
         fetch.get<{ results: Provider[] }>("/calendar/providers", { region: regionForLanguage(ctx.lang, "FR") }),
       ]);
-      const model = catalogPage(params, { ...page, providers: providers?.results ?? [] }, titles, ctx, t);
+      const lit = await withChannels(fetch, titles, page.items, ctx, t);
+      const model = catalogPage(params, { ...page, providers: providers?.results ?? [] }, lit, ctx, t);
       return { model, nodes: catalogNodes(model), refreshMs: null };
     }
     case "search": {
@@ -93,7 +97,9 @@ async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubT
         }),
       ]);
       if (!found) return none(null);
-      const model = searchPage(found, query.masked === "hide", titles, ctx.platform, t);
+      const shown = [...(found.top?.kind === "media" ? [found.top.item] : []), ...found.movies, ...found.series];
+      const lit = await withChannels(fetch, titles, shown, ctx, t);
+      const model = searchPage(found, query.masked === "hide", lit, ctx.platform, t);
       return { model, nodes: searchNodes(model), refreshMs: null };
     }
   }

@@ -23,6 +23,8 @@ export interface TitleContext {
   maskedAllowed: boolean;
   specialSeasons: boolean;
   isAdmin: boolean;
+  /** La ligne de sortie d'un titre (« En streaming »), quand l'écran l'a lue (`withChannels`). */
+  channelOf?(key: string): string | null;
 }
 
 /** Une table vide : la vue se montre quand même, sans état ni marque. */

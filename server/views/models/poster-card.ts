@@ -41,16 +41,26 @@ export interface PosterCardModel {
   name: string;
   year: string;
   imageUrl: string | null;
+  /** Le fond 16:9 du titre (w780) : la mini-carte de son aperçu s'y pose. */
+  backdropUrl: string | null;
   state: StateBadgeModel | null;
   /** Les marques à montrer, en mots (la plaque d'icônes de l'app). */
   marks: string[];
   /** Note sur 10 (TMDB), ou la sienne. */
   rating: { value: number; mine: boolean } | null;
   caption: string | null;
+  /** La ligne de SORTIE (« En streaming »), dite avec l'année sous l'affiche (`ChannelLine`). */
+  channel: string | null;
   masked: string | null;
   open: ActionModel;
   primary: ActionModel | null;
   actions: ActionModel[];
+}
+
+/** La légende de sortie d'un titre, si l'écran l'a lue (`withChannels`). */
+export function channelCaption(titles: { channelOf?(key: string): string | null }, item: Pick<SeerrSearchResult, "id" | "mediaType">): PosterInput["caption"] {
+  const text = titles.channelOf?.(`${item.mediaType}:${item.id}`) ?? null;
+  return text ? { kind: "channel", text } : null;
 }
 
 export const mediaName = (item: Pick<SeerrSearchResult, "title" | "name">): string => item.title ?? item.name ?? "";
@@ -123,12 +133,15 @@ export function posterCard(input: PosterInput, platform: ViewPlatform, t: Transl
   if (requestable) primary = title.mediaType === "tv" ? chooseSeasonsAction(item, t("chooseSeasons")) : requestMovieAction(item, t);
   else if (inLibrary) primary = { kind: "host", id: "watch", label: t("watch"), style: "primary", host: { type: "title", act: "play", title } };
 
-  const host = (id: string, act: "watchlist" | "like" | "rate", label: string): ActionModel =>
-    ({ kind: "host", id, label, style: "plain", host: { type: "title", act, title } });
+  const host = (id: string, act: "watchlist" | "like" | "rate", label: string, pressed?: boolean): ActionModel =>
+    ({ kind: "host", id, label, style: "plain", host: { type: "title", act, title }, ...(pressed !== undefined ? { pressed } : {}) });
+  // Les bascules disent leur état (`PosterHover` : signet plein si listé ou mis de côté, cœur plein si aimé).
+  const listed = inLibrary ? marks?.watchlist === true : marks?.pending === true;
+  const liked = marks?.liked === true;
   const actions: ActionModel[] = [
     ...(incomplete ? [chooseSeasonsAction(item, t("requestMoreSeasons"))] : []),
-    host("watchlist", "watchlist", t(watchlistKey(inLibrary, inLibrary ? marks?.watchlist === true : marks?.pending === true))),
-    host("like", "like", t(likeKey(inLibrary, marks?.liked === true))),
+    host("watchlist", "watchlist", t(watchlistKey(inLibrary, listed)), listed),
+    host("like", "like", t(likeKey(inLibrary, liked)), liked),
     host("rate", "rate", t("gestureRateTitle")),
   ];
 
@@ -140,11 +153,13 @@ export function posterCard(input: PosterInput, platform: ViewPlatform, t: Transl
     name,
     year: mediaYear(item),
     imageUrl: tmdbImage(item.posterPath, "w342"),
+    backdropUrl: tmdbImage(item.backdropPath, "w780"),
     state: stateBadge(status, platform, t),
     marks: markWords(marks, here, t),
     rating: score !== null ? { value: score, mine: true } : vote > 0 ? { value: Math.round(vote * 10) / 10, mine: false } : null,
     // Le canal se tait quand l'état dit déjà « là » ; ce qui manque, jamais.
-    caption: input.caption && !(here && input.caption.kind === "channel") ? input.caption.text : null,
+    caption: input.caption?.kind === "gap" ? input.caption.text : null,
+    channel: input.caption?.kind === "channel" && !here ? input.caption.text : null,
     masked: masked ? t("maskedResultLabel") : null,
     open: openTitleSheet(title, name),
     primary,

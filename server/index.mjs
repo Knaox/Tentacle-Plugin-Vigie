@@ -14916,6 +14916,143 @@ function calendarPage(params, data, ctx, t) {
   };
 }
 
+// src/search/masked.ts
+var isMasked = (item) => item.masked === true;
+function isMaskedItem(item) {
+  return item.masked === true || item.mediaInfo?.status === 6;
+}
+function countMasked(data) {
+  const keys2 = /* @__PURE__ */ new Set();
+  const add = (item) => {
+    if (isMasked(item)) keys2.add(`${item.mediaType}:${item.id}`);
+  };
+  data.movies.forEach(add);
+  data.series.forEach(add);
+  if (data.top?.kind === "media") add(data.top.item);
+  return keys2.size;
+}
+function withoutMasked(data) {
+  return {
+    ...data,
+    top: data.top?.kind === "media" && isMasked(data.top.item) ? null : data.top,
+    movies: data.movies.filter((m) => !isMasked(m)),
+    series: data.series.filter((m) => !isMasked(m))
+  };
+}
+
+// server/views/models/poster-card.ts
+function channelCaption(titles2, item) {
+  const text3 = titles2.channelOf?.(`${item.mediaType}:${item.id}`) ?? null;
+  return text3 ? { kind: "channel", text: text3 } : null;
+}
+var mediaName = (item) => item.title ?? item.name ?? "";
+var mediaYear = (item) => (item.releaseDate ?? item.firstAirDate ?? "").slice(0, 4);
+function titleRefOf(item) {
+  return { mediaType: item.mediaType === "tv" ? "tv" : "movie", tmdbId: item.id };
+}
+function openTitleSheet(title, label, extra = {}) {
+  return {
+    kind: "view",
+    id: "open",
+    label,
+    style: "plain",
+    presentation: "sheet",
+    view: { path: "/views/title", params: { title: `${title.mediaType}:${title.tmdbId}`, ...extra } }
+  };
+}
+function requestMovieAction(item, t) {
+  const name = mediaName(item) || t("untitled");
+  return {
+    kind: "call",
+    id: "request",
+    label: t("request"),
+    style: "primary",
+    method: "POST",
+    path: "/requests",
+    body: {
+      mediaType: "movie",
+      tmdbId: item.id,
+      title: name,
+      posterPath: item.posterPath ?? null,
+      backdropPath: item.backdropPath ?? null,
+      overview: item.overview ?? null,
+      year: mediaYear(item)
+    },
+    feedback: { success: t("requestAddedTitle", { title: name }), error: t("requestError") }
+  };
+}
+function chooseSeasonsAction(item, label) {
+  return {
+    kind: "view",
+    id: "seasons",
+    label,
+    style: "primary",
+    presentation: "sheet",
+    view: { path: "/views/seasons", params: { title: `tv:${item.id}` } }
+  };
+}
+function markWords(marks, here, t) {
+  if (!marks) return [];
+  const words2 = [];
+  if (marks.library && !here) words2.push(t("markLibrary"));
+  if (marks.watched) words2.push(t("markWatched"));
+  if (marks.watchlist) words2.push(t("markWatchlist"));
+  if (!marks.watchlist && marks.pending) words2.push(t("markWatchlistPending"));
+  if (marks.liked) words2.push(t("markLiked"));
+  return words2;
+}
+function watchlistKey(inLibrary2, active) {
+  if (inLibrary2) return active ? "gestureRemoveFromWatchlist" : "gestureAddToWatchlist";
+  return active ? "gestureRemoveOnArrival" : "gestureAddOnArrival";
+}
+function likeKey(inLibrary2, liked) {
+  if (inLibrary2) return liked ? "gestureRemoveFromFavorites" : "gestureAddToFavorites";
+  return liked ? "gestureRemoveFavoriteOnArrival" : "gestureAddFavoriteOnArrival";
+}
+function posterCard(input, platform, t) {
+  const { item, status, marks } = input;
+  const title = titleRefOf(item);
+  const name = mediaName(item) || t("untitled");
+  const here = status?.state === "available" || status?.state === "partial";
+  const inLibrary2 = marks?.library === true || here;
+  const masked = isMaskedItem(item);
+  const openable = !masked || input.maskedAllowed;
+  const requestable = input.quickRequest && marks?.library !== true && openable && (title.mediaType === "movie" ? status === null : status?.state !== "available");
+  const incomplete = input.quickRequest && marks?.library === true && title.mediaType === "tv" && status !== null && status.state !== "available" && openable;
+  let primary = null;
+  if (requestable) primary = title.mediaType === "tv" ? chooseSeasonsAction(item, t("chooseSeasons")) : requestMovieAction(item, t);
+  else if (inLibrary2) primary = { kind: "host", id: "watch", label: t("watch"), style: "primary", host: { type: "title", act: "play", title } };
+  const host = (id, act, label, pressed) => ({ kind: "host", id, label, style: "plain", host: { type: "title", act, title }, ...pressed !== void 0 ? { pressed } : {} });
+  const listed = inLibrary2 ? marks?.watchlist === true : marks?.pending === true;
+  const liked = marks?.liked === true;
+  const actions = [
+    ...incomplete ? [chooseSeasonsAction(item, t("requestMoreSeasons"))] : [],
+    host("watchlist", "watchlist", t(watchlistKey(inLibrary2, listed)), listed),
+    host("like", "like", t(likeKey(inLibrary2, liked)), liked),
+    host("rate", "rate", t("gestureRateTitle"))
+  ];
+  const score2 = marks?.score ?? null;
+  const vote = item.voteAverage ?? 0;
+  return {
+    key: `${title.mediaType}:${title.tmdbId}`,
+    title,
+    name,
+    year: mediaYear(item),
+    imageUrl: tmdbImage(item.posterPath, "w342"),
+    backdropUrl: tmdbImage(item.backdropPath, "w780"),
+    state: stateBadge(status, platform, t),
+    marks: markWords(marks, here, t),
+    rating: score2 !== null ? { value: score2, mine: true } : vote > 0 ? { value: Math.round(vote * 10) / 10, mine: false } : null,
+    // Le canal se tait quand l'état dit déjà « là » ; ce qui manque, jamais.
+    caption: input.caption?.kind === "gap" ? input.caption.text : null,
+    channel: input.caption?.kind === "channel" && !here ? input.caption.text : null,
+    masked: masked ? t("maskedResultLabel") : null,
+    open: openTitleSheet(title, name),
+    primary,
+    actions
+  };
+}
+
 // src/constants/genres.ts
 var MOVIE_GENRES = [
   { id: 28, key: "genreAction" },
@@ -15251,135 +15388,6 @@ function catalogPills(type, f, providers, t) {
   return pills;
 }
 
-// src/search/masked.ts
-var isMasked = (item) => item.masked === true;
-function isMaskedItem(item) {
-  return item.masked === true || item.mediaInfo?.status === 6;
-}
-function countMasked(data) {
-  const keys2 = /* @__PURE__ */ new Set();
-  const add = (item) => {
-    if (isMasked(item)) keys2.add(`${item.mediaType}:${item.id}`);
-  };
-  data.movies.forEach(add);
-  data.series.forEach(add);
-  if (data.top?.kind === "media") add(data.top.item);
-  return keys2.size;
-}
-function withoutMasked(data) {
-  return {
-    ...data,
-    top: data.top?.kind === "media" && isMasked(data.top.item) ? null : data.top,
-    movies: data.movies.filter((m) => !isMasked(m)),
-    series: data.series.filter((m) => !isMasked(m))
-  };
-}
-
-// server/views/models/poster-card.ts
-var mediaName = (item) => item.title ?? item.name ?? "";
-var mediaYear = (item) => (item.releaseDate ?? item.firstAirDate ?? "").slice(0, 4);
-function titleRefOf(item) {
-  return { mediaType: item.mediaType === "tv" ? "tv" : "movie", tmdbId: item.id };
-}
-function openTitleSheet(title, label, extra = {}) {
-  return {
-    kind: "view",
-    id: "open",
-    label,
-    style: "plain",
-    presentation: "sheet",
-    view: { path: "/views/title", params: { title: `${title.mediaType}:${title.tmdbId}`, ...extra } }
-  };
-}
-function requestMovieAction(item, t) {
-  const name = mediaName(item) || t("untitled");
-  return {
-    kind: "call",
-    id: "request",
-    label: t("request"),
-    style: "primary",
-    method: "POST",
-    path: "/requests",
-    body: {
-      mediaType: "movie",
-      tmdbId: item.id,
-      title: name,
-      posterPath: item.posterPath ?? null,
-      backdropPath: item.backdropPath ?? null,
-      overview: item.overview ?? null,
-      year: mediaYear(item)
-    },
-    feedback: { success: t("requestAddedTitle", { title: name }), error: t("requestError") }
-  };
-}
-function chooseSeasonsAction(item, label) {
-  return {
-    kind: "view",
-    id: "seasons",
-    label,
-    style: "primary",
-    presentation: "sheet",
-    view: { path: "/views/seasons", params: { title: `tv:${item.id}` } }
-  };
-}
-function markWords(marks, here, t) {
-  if (!marks) return [];
-  const words2 = [];
-  if (marks.library && !here) words2.push(t("markLibrary"));
-  if (marks.watched) words2.push(t("markWatched"));
-  if (marks.watchlist) words2.push(t("markWatchlist"));
-  if (!marks.watchlist && marks.pending) words2.push(t("markWatchlistPending"));
-  if (marks.liked) words2.push(t("markLiked"));
-  return words2;
-}
-function watchlistKey(inLibrary2, active) {
-  if (inLibrary2) return active ? "gestureRemoveFromWatchlist" : "gestureAddToWatchlist";
-  return active ? "gestureRemoveOnArrival" : "gestureAddOnArrival";
-}
-function likeKey(inLibrary2, liked) {
-  if (inLibrary2) return liked ? "gestureRemoveFromFavorites" : "gestureAddToFavorites";
-  return liked ? "gestureRemoveFavoriteOnArrival" : "gestureAddFavoriteOnArrival";
-}
-function posterCard(input, platform, t) {
-  const { item, status, marks } = input;
-  const title = titleRefOf(item);
-  const name = mediaName(item) || t("untitled");
-  const here = status?.state === "available" || status?.state === "partial";
-  const inLibrary2 = marks?.library === true || here;
-  const masked = isMaskedItem(item);
-  const openable = !masked || input.maskedAllowed;
-  const requestable = input.quickRequest && marks?.library !== true && openable && (title.mediaType === "movie" ? status === null : status?.state !== "available");
-  const incomplete = input.quickRequest && marks?.library === true && title.mediaType === "tv" && status !== null && status.state !== "available" && openable;
-  let primary = null;
-  if (requestable) primary = title.mediaType === "tv" ? chooseSeasonsAction(item, t("chooseSeasons")) : requestMovieAction(item, t);
-  else if (inLibrary2) primary = { kind: "host", id: "watch", label: t("watch"), style: "primary", host: { type: "title", act: "play", title } };
-  const host = (id, act, label) => ({ kind: "host", id, label, style: "plain", host: { type: "title", act, title } });
-  const actions = [
-    ...incomplete ? [chooseSeasonsAction(item, t("requestMoreSeasons"))] : [],
-    host("watchlist", "watchlist", t(watchlistKey(inLibrary2, inLibrary2 ? marks?.watchlist === true : marks?.pending === true))),
-    host("like", "like", t(likeKey(inLibrary2, marks?.liked === true))),
-    host("rate", "rate", t("gestureRateTitle"))
-  ];
-  const score2 = marks?.score ?? null;
-  const vote = item.voteAverage ?? 0;
-  return {
-    key: `${title.mediaType}:${title.tmdbId}`,
-    title,
-    name,
-    year: mediaYear(item),
-    imageUrl: tmdbImage(item.posterPath, "w342"),
-    state: stateBadge(status, platform, t),
-    marks: markWords(marks, here, t),
-    rating: score2 !== null ? { value: score2, mine: true } : vote > 0 ? { value: Math.round(vote * 10) / 10, mine: false } : null,
-    // Le canal se tait quand l'état dit déjà « là » ; ce qui manque, jamais.
-    caption: input.caption && !(here && input.caption.kind === "channel") ? input.caption.text : null,
-    masked: masked ? t("maskedResultLabel") : null,
-    open: openTitleSheet(title, name),
-    primary,
-    actions
-  };
-}
-
 // server/views/models/catalog-page.ts
 var isMovies3 = (type) => type === "movies" || type === "all";
 function catalogTitle(params, providers, t) {
@@ -15443,7 +15451,7 @@ function catalogPage(params, data, titles2, ctx, t) {
         item,
         status: titles2.statusOf(item),
         marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
-        caption: null,
+        caption: channelCaption(titles2, item),
         maskedAllowed: titles2.maskedAllowed,
         quickRequest: true
       }, ctx.platform, t);
@@ -15507,7 +15515,7 @@ function discoverPage(data, titles2, platform, t) {
     item,
     status: titles2.statusOf(item),
     marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
-    caption: null,
+    caption: channelCaption(titles2, item),
     maskedAllowed: titles2.maskedAllowed,
     quickRequest: true
   }, platform, t));
@@ -16184,14 +16192,22 @@ function searchPage(raw, hideMasked, titles2, platform, t) {
     item,
     status: titles2.statusOf(item),
     marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
-    caption: null,
+    caption: channelCaption(titles2, item),
     maskedAllowed: titles2.maskedAllowed,
     quickRequest: quick
   }, platform, t);
   let top = null;
   if (data.top?.kind === "media") {
     const item = data.top.item;
-    top = { kind: "media", label: t("topResult"), card: card(true)(item), backdropUrl: tmdbImage(item.backdropPath, "w1280"), overview: item.overview ?? null };
+    top = {
+      kind: "media",
+      label: t("topResult"),
+      card: card(true)(item),
+      backdropUrl: tmdbImage(item.backdropPath, "w1280"),
+      overview: item.overview ?? null,
+      typeLabel: t(item.mediaType === "tv" ? "typeSeries" : "typeMovie"),
+      moreInfo: t("moreInfo")
+    };
   } else if (data.top?.kind === "person") {
     const person = personChip(data.top.person, t);
     top = {
@@ -16501,6 +16517,67 @@ async function loadCatalogPage(fetch2, params, ctx) {
   };
 }
 
+// server/views/models/channel.ts
+function shortDate3(date, ctx) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
+  const sameYear = date.slice(0, 4) === todayOf(ctx).slice(0, 4);
+  return new Intl.DateTimeFormat(ctx.lang, sameYear ? { day: "numeric", month: "short", timeZone: "UTC" } : { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(/* @__PURE__ */ new Date(`${date}T12:00:00Z`));
+}
+function isUncharted(verdict) {
+  return !!verdict && (verdict.channels?.length ?? 0) === 0 && verdict.outlook === "likely";
+}
+function channelOf(verdict, ctx, t) {
+  const first = verdict.channels?.[0];
+  if (first) {
+    const date = first.date ? shortDate3(first.date, ctx) : "";
+    switch (first.id) {
+      case "theatrical":
+        return first.released ? t("chTheater") : t("chTheaterOn", { date });
+      case "digital":
+        return first.released ? t("chStreaming") : t("chStreamingOn", { date });
+      case "streaming":
+        return t("chStreaming");
+      case "physical":
+        return first.released ? t("chPhysical") : t("chPhysicalOn", { date });
+    }
+  }
+  if (verdict.kind === "not_aired") return verdict.date ? t("chAirsOn", { date: shortDate3(verdict.date, ctx) }) : t("chNotAired");
+  if (verdict.kind === "upcoming" && verdict.date) return t("chReleaseOn", { date: shortDate3(verdict.date, ctx) });
+  return isUncharted(verdict) ? t("chUncharted") : null;
+}
+var LONG = {
+  physical: { out: "availPhysicalOutLong", soon: "availPhysicalSoonLong" },
+  digital: { out: "availDigitalOutLong", soon: "availOnlineOnLong" },
+  streaming: { out: "availStreamingNowLong", soon: "availStreamingNowLong" },
+  theatrical: { out: "availInTheatersLong", soon: "availTheatricalSoonLong" }
+};
+function releaseLines(verdict, ctx, t) {
+  const lines = verdict.channels.map((c) => t(c.released ? LONG[c.id].out : LONG[c.id].soon, { date: c.date ? shortDate3(c.date, ctx) : "" }));
+  if (lines.length === 0 && verdict.kind === "not_aired") lines.push(verdict.date ? t("availAirsOnLong", { date: shortDate3(verdict.date, ctx) }) : t("availNotAiredYet"));
+  if (lines.length === 0 && verdict.kind === "upcoming" && verdict.date) lines.push(t("availReleaseOnLong", { date: shortDate3(verdict.date, ctx) }));
+  if (lines.length === 0 && isUncharted(verdict)) lines.push(t("availUnchartedLong"));
+  return lines;
+}
+function outlookLine(verdict, t) {
+  if (verdict.channels.length === 0) return null;
+  const key = { likely: "availOutlookLikely", unlikely: "availOutlookUnlikely", not_yet: "availOutlookNotYet" }[verdict.outlook];
+  return key ? t(key) : null;
+}
+
+// server/views/sources/channels.ts
+var MAX = 120;
+async function withChannels(fetch2, titles2, items, ctx, t) {
+  const refs = [...new Map(items.filter((i) => i.mediaType === "movie" || i.mediaType === "tv").map((i) => [`${i.mediaType}:${i.id}`, { mediaType: i.mediaType, tmdbId: i.id }])).values()].slice(0, MAX);
+  if (refs.length === 0 || !fetch2.post) return titles2;
+  const found = await fetch2.post("/availability", { items: refs, region: regionForLanguage(ctx.lang, "FR") });
+  const lines = /* @__PURE__ */ new Map();
+  for (const verdict of found?.results ?? []) {
+    const line = channelOf(verdict, ctx, t);
+    if (line) lines.set(`${verdict.mediaType}:${verdict.tmdbId}`, line);
+  }
+  return { ...titles2, channelOf: (key) => lines.get(key) ?? null };
+}
+
 // server/views/sources/hub-source.ts
 async function loadHubHeader(fetch2, ctx) {
   const today = todayOf(ctx);
@@ -16681,17 +16758,17 @@ function image(url, alt = null) {
 }
 var titleKey2 = (t) => `${t.mediaType}:${t.tmdbId}`;
 var STATE_TONE = {
-  requested: "info",
+  requested: "brand",
   downloading: "info",
   importing: "info",
   stalled: "warning",
   available: "success",
-  partial: "warning"
+  partial: "success"
 };
 function stateBadge2(state2, short = false) {
   if (!state2) return null;
   const label = short ? state2.shortLabel : state2.label;
-  return { label: state2.percent != null ? `${label} \xB7 ${state2.percent} %` : label, tone: STATE_TONE[state2.state] };
+  return { label: state2.percent != null ? `${label} \xB7 ${state2.percent} %` : label, tone: STATE_TONE[state2.state], icon: STATE_ICON[state2.state] };
 }
 var STATE_ICON = {
   requested: "clock",
@@ -16773,7 +16850,14 @@ function callDo(method, path, body, op) {
   return { kind: "call", method, path: `/views/act${path}`, params: {}, body: out, after: "refresh" };
 }
 function action(a, op = null) {
-  const base = { id: a.id, label: a.label, icon: null, tone: STYLE[a.style], disabled: false };
+  const base = {
+    id: a.id,
+    label: a.label,
+    icon: null,
+    tone: STYLE[a.style],
+    disabled: false,
+    ...a.pressed !== void 0 ? { pressed: a.pressed } : {}
+  };
   switch (a.kind) {
     case "call":
       return { ...base, confirm: confirm(a.confirm), do: callDo(a.method, a.path, a.body, op) };
@@ -16799,8 +16883,10 @@ function gridItem(card) {
   return {
     id: card.key,
     title: card.name,
-    subtitle: card.year || null,
+    // « En streaming · 2008 » : la sortie, puis l'année (`ChannelLine` du bundle).
+    subtitle: [card.channel, card.year].filter(Boolean).join(" \xB7 ") || null,
     image: image(card.imageUrl, card.name),
+    backdrop: image(card.backdropUrl, card.name),
     badges: card.marks.slice(0, 4).map((m) => ({ label: m, tone: "neutral" })),
     band: stateBand(card.state),
     lines: [card.caption, card.masked].filter((x) => Boolean(x)),
@@ -16888,10 +16974,11 @@ function filterSections(sheet3) {
     }
   });
 }
+var TYPE_ICON = { all: "layers", movies: "film", movie: "film", tv: "tv", anime: "sparkle" };
 function catalogNodes(page) {
   const nodes = [];
   if (page.back) nodes.push({ kind: "actions", style: "buttons", items: [action(page.back)] });
-  nodes.push({ kind: "text", text: page.title, style: "heading", tone: "neutral", clamp: null });
+  nodes.push({ kind: "text", text: page.title, style: "title", tone: "neutral", clamp: null });
   if (page.count) nodes.push({ kind: "text", text: page.count, style: "caption", tone: "neutral", clamp: null });
   nodes.push({
     kind: "tabs",
@@ -16899,8 +16986,15 @@ function catalogNodes(page) {
     param: "type",
     style: "segmented",
     selected: page.types.find((t) => t.selected)?.value ?? null,
-    tabs: page.types.map((t) => ({ value: t.value, label: t.label, badge: null, icon: null }))
+    tabs: page.types.map((t) => ({ value: t.value, label: t.label, badge: null, icon: TYPE_ICON[t.value] ?? null }))
   });
+  nodes.push({ kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [field2({
+    key: page.sort.param,
+    kind: "select",
+    label: page.sort.label,
+    value: page.sort.options.find((o) => o.selected)?.value ?? "",
+    options: page.sort.options.map((o) => ({ value: o.value, label: o.label, hint: null, image: null, disabled: false }))
+  })] }] });
   nodes.push({ kind: "filters", live: false, resultCount: page.total, sections: filterSections(page.filters) });
   if (page.pills.length > 0) {
     nodes.push({ kind: "actions", style: "buttons", items: [
@@ -16927,19 +17021,21 @@ function searchNodes(page) {
   if (page.top?.kind === "media") {
     const c = page.top.card;
     const item = gridItem(c);
+    const kind = [page.top.typeLabel, c.year].filter(Boolean).join(" \xB7 ");
     nodes.push({
       kind: "header",
+      eyebrow: page.top.label,
       title: c.name,
-      subtitle: page.top.label,
+      subtitle: null,
       image: image(c.imageUrl, c.name),
       backdrop: image(page.top.backdropUrl, c.name),
-      meta: [c.year].filter(Boolean),
+      meta: [kind, c.rating ? `\u2605 ${c.rating.value.toFixed(1)}` : ""].filter(Boolean),
       text: page.top.overview,
-      badges: item.band ? [{ label: item.band.label, tone: item.band.tone }] : [],
+      badges: item.band ? [{ label: item.band.label, tone: item.band.tone, icon: item.band.icon }] : [],
       logos: [],
       subject: item.subject,
       open: item.open,
-      actions: [...item.primary ? [item.primary] : [], ...item.open ? [item.open] : []]
+      actions: [...item.primary ? [item.primary] : [], ...item.open ? [{ ...item.open, label: page.top.moreInfo, tone: "secondary" }] : []]
     });
   } else if (page.top?.kind === "person") {
     const p = page.top.person;
@@ -16985,6 +17081,9 @@ function searchNodes(page) {
       actions: []
     }))
   }] });
+  for (const group2 of [page.movies, page.series]) {
+    if (group2) nodes.push({ kind: "section", icon: null, title: group2.title, subtitle: null, collapsed: null, actions: [], children: [posterGrid(group2.cards, false)] });
+  }
   if (page.people) nodes.push({ kind: "section", icon: null, title: page.people.title, subtitle: null, collapsed: null, actions: [], children: [{
     kind: "grid",
     layout: "round",
@@ -16999,9 +17098,10 @@ function searchNodes(page) {
       title: p.name,
       subtitle: p.department,
       image: image(p.imageUrl, p.name),
+      // `PeopleRow` : le nom et le département, rien d'autre (« connu pour » n'y est pas).
       badges: [],
       band: null,
-      lines: p.knownFor.slice(0, 2),
+      lines: [],
       logos: [],
       progress: null,
       rating: null,
@@ -17011,9 +17111,6 @@ function searchNodes(page) {
       actions: []
     }))
   }] });
-  for (const group2 of [page.movies, page.series]) {
-    if (group2) nodes.push({ kind: "section", icon: null, title: group2.title, subtitle: null, collapsed: null, actions: [], children: [posterGrid(group2.cards, false)] });
-  }
   if (page.more) nodes.push({ kind: "actions", style: "buttons", items: [stateAction("more", page.more.label, page.more.params, "secondary")] });
   if (page.empty) nodes.push({ kind: "empty", empty: empty(page.empty) });
   return nodes;
@@ -17046,16 +17143,19 @@ function calendarNodes(page, anchor) {
       selected: page.scope.options.find((o) => o.selected)?.value ?? null,
       tabs: page.scope.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null }))
     },
-    { kind: "text", text: page.scope.hint, style: "caption", tone: "neutral", clamp: null },
+    // Comme `CalendarToolbar` : la portée à gauche, la disposition et les filtres au BOUT de la même rangée,
+    // puis la phrase de la portée.
     {
       kind: "tabs",
       sticky: false,
       param: "layout",
       style: "segmented",
+      align: "end",
       selected: page.layout.options.find((o) => o.selected)?.value ?? null,
       tabs: page.layout.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null }))
     },
-    { kind: "filters", live: false, resultCount: null, sections: filterSections(page.filters) }
+    { kind: "filters", live: false, align: "end", resultCount: null, sections: filterSections(page.filters) },
+    { kind: "text", text: page.scope.hint, style: "caption", tone: "neutral", clamp: null }
   ];
   if (page.building) nodes.push({ kind: "notice", tone: "info", title: null, text: page.building, actions: [] });
   const days = page.week ?? page.month?.weeks.flat() ?? page.list?.days ?? [];
@@ -17082,7 +17182,7 @@ function calendarNodes(page, anchor) {
 }
 
 // server/views/schema/discover-doc.ts
-var ENTRANCE_ICONS = { movies: "film", tv: "tv", anime: "star", filters: "filter" };
+var ENTRANCE_ICONS = { movies: "film", tv: "tv", anime: "sparkle", filters: "filter" };
 function section(title, subtitle2, children, icon = null) {
   return { kind: "section", icon, title, subtitle: subtitle2, collapsed: null, actions: [], children };
 }
@@ -17305,7 +17405,7 @@ function requestsNodes(page, t) {
       kind: "tabs",
       sticky: false,
       param: "filter",
-      style: "segmented",
+      style: "pills",
       selected: page.filters.find((c) => c.selected)?.value ?? "all",
       tabs: page.filters.map((c) => ({
         value: c.value,
@@ -17314,19 +17414,6 @@ function requestsNodes(page, t) {
         badge: c.count != null ? { label: String(c.count), tone: "neutral" } : null
       }))
     });
-    if (page.types) {
-      nodes.push({
-        kind: "tabs",
-        sticky: false,
-        param: "type",
-        style: "segmented",
-        selected: page.types.find((c) => c.selected)?.value ?? "all",
-        tabs: [
-          { value: "all", label: t("filterAllType"), badge: null, icon: null },
-          ...page.types.map((c) => ({ value: c.value, label: c.label, badge: null, icon: null }))
-        ]
-      });
-    }
     nodes.push({ kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [
       {
         key: "q",
@@ -17345,6 +17432,19 @@ function requestsNodes(page, t) {
         change: null
       }
     ] }] });
+    if (page.types) {
+      nodes.push({
+        kind: "tabs",
+        sticky: false,
+        param: "type",
+        style: "segmented",
+        selected: page.types.find((c) => c.selected)?.value ?? "all",
+        tabs: [
+          { value: "all", label: t("filterAllType"), badge: null, icon: null },
+          ...page.types.map((c) => ({ value: c.value, label: c.label, badge: null, icon: null }))
+        ]
+      });
+    }
   }
   const select2 = { actions: page.bulk.actions.map((a) => ({ ...action(a), do: callDo("POST", a.kind === "call" ? a.path : "", {}, a.id === "bulkDelete" ? "bulkDelete" : "bulkRetry") })) };
   for (const section3 of page.sections) {
@@ -17426,8 +17526,10 @@ async function tabModel(app, request, tab2, query, ctx) {
   const t = translator(ctx.lang);
   switch (tab2) {
     case "discover": {
-      const titles2 = await loadTitleContext(fetch2);
-      const model = discoverPage(await loadDiscoverData(fetch2, titles2, ctx, t), titles2, ctx.platform, t);
+      const base = await loadTitleContext(fetch2);
+      const data = await loadDiscoverData(fetch2, base, ctx, t);
+      const titles2 = await withChannels(fetch2, base, Object.values(data.rails).flat(), ctx, t);
+      const model = discoverPage(data, titles2, ctx.platform, t);
       return { model, nodes: discoverNodes(model), refreshMs: 6e4 };
     }
     case "requests": {
@@ -17447,7 +17549,8 @@ async function tabModel(app, request, tab2, query, ctx) {
         loadCatalogPage(fetch2, params, ctx),
         fetch2.get("/calendar/providers", { region: regionForLanguage(ctx.lang, "FR") })
       ]);
-      const model = catalogPage(params, { ...page, providers: providers?.results ?? [] }, titles2, ctx, t);
+      const lit = await withChannels(fetch2, titles2, page.items, ctx, t);
+      const model = catalogPage(params, { ...page, providers: providers?.results ?? [] }, lit, ctx, t);
       return { model, nodes: catalogNodes(model), refreshMs: null };
     }
     case "search": {
@@ -17465,7 +17568,9 @@ async function tabModel(app, request, tab2, query, ctx) {
         })
       ]);
       if (!found) return none(null);
-      const model = searchPage(found, query.masked === "hide", titles2, ctx.platform, t);
+      const shown = [...found.top?.kind === "media" ? [found.top.item] : [], ...found.movies, ...found.series];
+      const lit = await withChannels(fetch2, titles2, shown, ctx, t);
+      const model = searchPage(found, query.masked === "hide", lit, ctx.platform, t);
       return { model, nodes: searchNodes(model), refreshMs: null };
     }
   }
@@ -17539,7 +17644,7 @@ function personPage(detail, credits, filter, titles2, platform, t) {
         item,
         status: titles2.statusOf(item),
         marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
-        caption: null,
+        caption: channelCaption(titles2, item),
         maskedAllowed: titles2.maskedAllowed,
         quickRequest: true
       }, platform, t))
@@ -17548,7 +17653,7 @@ function personPage(detail, credits, filter, titles2, platform, t) {
 }
 
 // server/views/schema/sheets-doc.ts
-var doc = (title, subtitle2, state2, body, refreshMs = null) => ({ contract: VIEW_CONTRACT, open: null, title, subtitle: subtitle2, state: state2, refreshMs, toolbar: [], body });
+var doc = (title, subtitle2, state2, body, refreshMs = null, width = null) => ({ contract: VIEW_CONTRACT, open: null, title, subtitle: subtitle2, state: state2, refreshMs, toolbar: [], body, ...width ? { width } : {} });
 var section2 = (title, children, subtitle2 = null) => ({ kind: "section", icon: null, title, subtitle: subtitle2, collapsed: null, actions: [], children });
 function restrictedDocument(title, text3) {
   return doc(title, null, {}, [{ kind: "notice", tone: "neutral", title, text: text3, actions: [] }]);
@@ -17562,7 +17667,7 @@ function personDocument(p, state2) {
       image: image(p.imageUrl, p.name),
       backdrop: null,
       meta: [],
-      text: null,
+      text: p.bio?.text ?? null,
       badges: [],
       logos: [],
       subject: null,
@@ -17570,19 +17675,19 @@ function personDocument(p, state2) {
       actions: []
     }
   ];
-  if (p.bio) body.push({ kind: "text", text: p.bio.text, style: "body", tone: "neutral", clamp: 5 });
-  body.push(section2(`${p.filmography.title} (${p.filmography.count})`, [
+  body.push(section2(p.filmography.title, [
     {
       kind: "tabs",
       sticky: false,
+      align: "end",
       param: p.filmography.filter.param,
       style: "segmented",
       selected: p.filmography.filter.options.find((o) => o.selected)?.value ?? null,
       tabs: p.filmography.filter.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null }))
     },
     posterGrid(p.filmography.cards, false)
-  ]));
-  return doc(p.name, p.department, state2, body);
+  ], String(p.filmography.count)));
+  return doc(p.name, null, state2, body, null, "medium");
 }
 function seasonsForm(pick, id = "seasons") {
   if (pick.allTaken) return { kind: "notice", tone: "info", title: null, text: pick.allTaken, actions: [] };
@@ -17594,35 +17699,16 @@ function seasonsForm(pick, id = "seasons") {
   return { kind: "form", id, fields: pick.fields.map(field), submit, secondary: [] };
 }
 function seasonsDocument(pick, more, state2) {
-  const body = [
-    { kind: "list", thumb: "square", total: pick.seasons.length, empty: null, more: null, select: null, items: pick.seasons.map((s) => ({
-      id: `season-${s.number}`,
-      title: s.name,
-      subtitle: s.detail,
-      text: null,
-      image: null,
-      icon: null,
-      badges: [stateBadge2(s.state)].filter((b) => b !== null),
-      meta: [],
-      logos: [],
-      progress: null,
-      subject: null,
-      open: null,
-      primary: null,
-      actions: [],
-      controls: [],
-      detail: []
-    })) },
-    seasonsForm(pick)
-  ];
+  const body = [seasonsForm(pick)];
   if (more) body.push({ kind: "actions", style: "buttons", items: [more] });
-  return doc(pick.title, pick.hint, state2, body);
+  return doc(pick.title, pick.hint, state2, body, null, "narrow");
 }
 function titleDocument(h, b, pick, state2) {
-  const meta = [h.eyebrow, h.rating ? `\u2605 ${h.rating.value} (${h.rating.votes})` : "", h.certification ?? "", h.genres.join(", ")].filter(Boolean);
-  const badges = [stateBadge2(h.state), h.channel ? { label: h.channel, tone: "neutral" } : null].filter((x) => x !== null);
+  const meta = [h.rating ? `\u2605 ${h.rating.value} (${h.rating.votes})` : "", h.certification ?? "", ...h.genres].filter(Boolean);
+  const badges = [stateBadge2(h.state), h.channel ? { label: h.channel, tone: "neutral", icon: "play" } : null].filter((x) => x !== null);
   const body = [{
     kind: "header",
+    eyebrow: h.eyebrow || null,
     title: h.name,
     subtitle: h.originalName,
     image: image(h.posterUrl, h.name),
@@ -17646,18 +17732,19 @@ function titleDocument(h, b, pick, state2) {
     if (h.request.hint) body.push({ kind: "text", text: h.request.hint, style: "caption", tone: "neutral", clamp: null });
   }
   if (h.closedNote) body.push({ kind: "notice", tone: "neutral", title: null, text: h.closedNote, actions: [] });
-  if (b.synopsis) body.push(
+  const main = [];
+  if (b.synopsis) main.push(section2(b.synopsis.title, [
     ...b.synopsis.tagline ? [{ kind: "text", text: b.synopsis.tagline, style: "caption", tone: "neutral", clamp: null }] : [],
     { kind: "text", text: b.synopsis.text, style: "body", tone: "neutral", clamp: 4 }
-  );
-  if (b.nextEpisode) body.push({
+  ]));
+  if (b.nextEpisode) main.push({
     kind: "notice",
     tone: "info",
     title: b.nextEpisode.title,
     text: `${b.nextEpisode.code} \xB7 ${b.nextEpisode.name} \u2014 ${b.nextEpisode.when}`,
     actions: [action(b.nextEpisode.open)]
   });
-  if (b.seasons) body.push(section2(b.seasons.title, [
+  if (b.seasons) main.push(section2(b.seasons.title, [
     { kind: "list", thumb: "square", total: b.seasons.items.length, empty: null, more: null, select: null, items: b.seasons.items.map((s) => ({
       id: `season-${s.number}`,
       title: s.name,
@@ -17687,7 +17774,7 @@ function titleDocument(h, b, pick, state2) {
     })) },
     ...pick && !pick.allTaken ? [seasonsForm(pick)] : []
   ], b.seasons.hint));
-  if (b.cast) body.push(section2(b.cast.title, [{
+  if (b.cast) main.push(section2(b.cast.title, [{
     kind: "grid",
     layout: "round",
     row: true,
@@ -17713,10 +17800,41 @@ function titleDocument(h, b, pick, state2) {
       actions: []
     }))
   }]));
-  const facts = [];
-  if (b.releases) facts.push(section2(b.releases.title, [{ kind: "facts", rows: [...b.releases.lines, ...b.releases.outlook ? [b.releases.outlook] : []].map((line, i) => ({ label: i === 0 ? b.releases.title : "\xB7", value: line, tone: "neutral" })) }]));
-  if (b.facts) facts.push(section2(b.facts.title, [{ kind: "facts", rows: b.facts.rows.map((r) => ({ ...r, tone: "neutral" })) }]));
-  if (facts.length > 0) body.push({ kind: "columns", children: facts });
+  const side = [];
+  if (h.providers.length > 0) side.push(section2(h.providersTitle, [{
+    kind: "list",
+    thumb: "square",
+    total: null,
+    empty: null,
+    more: null,
+    select: null,
+    items: h.providers.map((p, i) => ({
+      id: `provider-${i}`,
+      title: p.name,
+      subtitle: null,
+      text: null,
+      image: image(p.logoUrl, p.name),
+      icon: null,
+      badges: [],
+      meta: [],
+      logos: [],
+      progress: null,
+      subject: null,
+      open: null,
+      primary: null,
+      actions: [],
+      controls: [],
+      detail: []
+    }))
+  }]));
+  if (b.releases) side.push(section2(b.releases.title, [
+    ...b.releases.lines.map((line) => ({ kind: "text", text: line, style: "body", tone: "neutral", clamp: null })),
+    ...b.releases.outlook ? [{ kind: "text", text: b.releases.outlook, style: "caption", tone: "neutral", clamp: null }] : []
+  ]));
+  if (b.facts) side.push(section2(b.facts.title, [{ kind: "facts", rows: b.facts.rows.map((r) => ({ ...r, tone: "neutral" })) }]));
+  const column = (children) => ({ kind: "section", icon: null, title: null, subtitle: null, collapsed: null, actions: [], children });
+  if (main.length > 0 && side.length > 0) body.push({ kind: "columns", aside: true, children: [column(main), column(side)] });
+  else body.push(...main, ...side);
   if (b.collection) body.push(section2(b.collection.title, [posterGrid(b.collection.cards, true)], b.collection.subtitle));
   if (b.similar) body.push(section2(b.similar.title, [posterGrid(b.similar.cards, true)]));
   return doc(h.name, h.eyebrow, state2, body, 3e4);
@@ -17735,7 +17853,8 @@ async function personView(app, request, ctx) {
     fetch2.get(`/seerr/api/v1/person/${id}/combined_credits`, lang)
   ]);
   const filter = oneOf(query.type, ["all", "movie", "tv"], "all");
-  const model = personPage(detail, credits, filter, titles2, ctx.platform, translator(ctx.lang));
+  const lit = detail ? await withChannels(fetch2, titles2, filmography(credits ?? void 0, detail.knownForDepartment), ctx, translator(ctx.lang)) : titles2;
+  const model = personPage(detail, credits, filter, lit, ctx.platform, translator(ctx.lang));
   if (query.format === "model" || !model) return { view: "person", model };
   return toWire(personDocument(model, { id: String(id), ...filter !== "all" ? { type: filter } : {} }));
 }
@@ -17797,12 +17916,20 @@ function seasonPick(detail, localSeasons, specials, profiles, isAnime, platform,
   const free = rows.filter((r) => r.free);
   const usable = profilesFor(profiles, "tv", isAnime);
   const fields = free.length === 0 ? [] : [
+    // Toutes les saisons, comme `QuickSeasonsSheet` : les libres à cocher (leurs épisodes en aide), les prises
+    // VERROUILLÉES avec leur état en aide (l'app le pose à droite, en pastille).
+    // Sans aide : la feuille la dit déjà en tête (`QuickSeasonsSheet` ne la répète pas sous la liste).
     {
       kind: "checkboxes",
       key: "seasons",
       label: t("seasonsTitle"),
-      hint: t("quickSeasonsHint"),
-      options: free.map((r) => ({ value: r.number, label: r.name, checked: false, disabled: false, hint: r.detail }))
+      options: rows.map((r) => ({
+        value: r.number,
+        label: r.name,
+        checked: false,
+        disabled: !r.free,
+        hint: r.free ? r.detail : r.state?.label ?? r.detail
+      }))
     },
     ...usable.length > 0 ? [{
       kind: "select",
@@ -17892,53 +18019,6 @@ function partsHere(parts) {
   return parts.filter((p) => p.mediaInfo?.status === 4 || p.mediaInfo?.status === 5).length;
 }
 
-// server/views/models/channel.ts
-function shortDate3(date, ctx) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
-  const sameYear = date.slice(0, 4) === todayOf(ctx).slice(0, 4);
-  return new Intl.DateTimeFormat(ctx.lang, sameYear ? { day: "numeric", month: "short", timeZone: "UTC" } : { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(/* @__PURE__ */ new Date(`${date}T12:00:00Z`));
-}
-function isUncharted(verdict) {
-  return !!verdict && (verdict.channels?.length ?? 0) === 0 && verdict.outlook === "likely";
-}
-function channelOf(verdict, ctx, t) {
-  const first = verdict.channels?.[0];
-  if (first) {
-    const date = first.date ? shortDate3(first.date, ctx) : "";
-    switch (first.id) {
-      case "theatrical":
-        return first.released ? t("chTheater") : t("chTheaterOn", { date });
-      case "digital":
-        return first.released ? t("chStreaming") : t("chStreamingOn", { date });
-      case "streaming":
-        return t("chStreaming");
-      case "physical":
-        return first.released ? t("chPhysical") : t("chPhysicalOn", { date });
-    }
-  }
-  if (verdict.kind === "not_aired") return verdict.date ? t("chAirsOn", { date: shortDate3(verdict.date, ctx) }) : t("chNotAired");
-  if (verdict.kind === "upcoming" && verdict.date) return t("chReleaseOn", { date: shortDate3(verdict.date, ctx) });
-  return isUncharted(verdict) ? t("chUncharted") : null;
-}
-var LONG = {
-  physical: { out: "availPhysicalOutLong", soon: "availPhysicalSoonLong" },
-  digital: { out: "availDigitalOutLong", soon: "availOnlineOnLong" },
-  streaming: { out: "availStreamingNowLong", soon: "availStreamingNowLong" },
-  theatrical: { out: "availInTheatersLong", soon: "availTheatricalSoonLong" }
-};
-function releaseLines(verdict, ctx, t) {
-  const lines = verdict.channels.map((c) => t(c.released ? LONG[c.id].out : LONG[c.id].soon, { date: c.date ? shortDate3(c.date, ctx) : "" }));
-  if (lines.length === 0 && verdict.kind === "not_aired") lines.push(verdict.date ? t("availAirsOnLong", { date: shortDate3(verdict.date, ctx) }) : t("availNotAiredYet"));
-  if (lines.length === 0 && verdict.kind === "upcoming" && verdict.date) lines.push(t("availReleaseOnLong", { date: shortDate3(verdict.date, ctx) }));
-  if (lines.length === 0 && isUncharted(verdict)) lines.push(t("availUnchartedLong"));
-  return lines;
-}
-function outlookLine(verdict, t) {
-  if (verdict.channels.length === 0) return null;
-  const key = { likely: "availOutlookLikely", unlikely: "availOutlookUnlikely", not_yet: "availOutlookNotYet" }[verdict.outlook];
-  return key ? t(key) : null;
-}
-
 // server/views/models/title-body.ts
 var TV_STATUS_KEY = {
   "Returning Series": "tvStatusReturning",
@@ -17967,7 +18047,7 @@ function titleBody(input, titles2, ctx, t) {
     item,
     status: titles2.statusOf(item),
     marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
-    caption: null,
+    caption: channelCaption(titles2, item),
     maskedAllowed: titles2.maskedAllowed,
     quickRequest: true
   }, ctx.platform, t);
@@ -17991,7 +18071,7 @@ function titleBody(input, titles2, ctx, t) {
   const parts = sortParts(input.collection);
   const releaseText = input.verdict ? releaseLines(input.verdict, ctx, t) : [];
   return {
-    synopsis: detail.overview ? { tagline: detail.tagline ? `\xAB ${detail.tagline} \xBB` : null, text: detail.overview, collapsedAt: 260 } : null,
+    synopsis: detail.overview ? { title: t("synopsisTitle"), tagline: detail.tagline ? `\xAB ${detail.tagline} \xBB` : null, text: detail.overview, collapsedAt: 260 } : null,
     nextEpisode: next && nextDay ? {
       title: t("nextEpisodeTitle"),
       code: `S${next.seasonNumber}E${next.episodeNumber}`,
@@ -18100,6 +18180,7 @@ function titleHeader(input, ctx, t) {
     gaps: status?.state === "partial" ? gapText(gapsFromSeasons(tv?.mediaInfo?.seasons), t, "long") : null,
     channel: verdict && !here ? channelOf(verdict, ctx, t) : null,
     providers: providers.map((p) => ({ name: p.name, logoUrl: tmdbImage(p.logoPath, "w92") })),
+    providersTitle: t("availableOn"),
     actions,
     request: movieFree ? {
       fields: usable.length > 0 ? [{ kind: "select", key: "profileId", label: t("profileLabel"), value: null, options: usable.map((p) => ({ value: p.id, label: p.name })) }] : [],
@@ -18164,6 +18245,9 @@ async function titleView(app, request, ctx) {
     text2(query.profile, 80) || null
   ) : null;
   const verdict = verdicts?.results?.find((v) => v.tmdbId === title.tmdbId && v.mediaType === title.mediaType) ?? null;
+  const parts = (collection?.parts ?? []).map((p) => ({ ...p, mediaType: "movie" }));
+  const alike = (similar?.results ?? []).map((s) => ({ ...s, mediaType: s.mediaType ?? title.mediaType }));
+  const lit = await withChannels(fetch2, titles2, [...parts, ...alike], ctx, t);
   const model = {
     header: titleHeader({
       title,
@@ -18182,9 +18266,9 @@ async function titleView(app, request, ctx) {
       verdict,
       episodes,
       locks: seasonLocks(detail.mediaInfo, [...local, ...locked]),
-      collection: (collection?.parts ?? []).map((p) => ({ ...p, mediaType: "movie" })),
-      similar: (similar?.results ?? []).map((s) => ({ ...s, mediaType: s.mediaType ?? title.mediaType }))
-    }, titles2, ctx, t),
+      collection: parts,
+      similar: alike
+    }, lit, ctx, t),
     seasonsForm: pick
   };
   if (query.format === "model") return { view: "title", model };

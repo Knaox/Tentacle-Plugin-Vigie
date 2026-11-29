@@ -10,6 +10,7 @@
  */
 
 import type { BrowseType, SeerrSearchResult } from "../../../src/api/types";
+import { channelCaption } from "./poster-card";
 import { MOVIE_GENRES, TV_GENRES } from "../../../src/constants/genres";
 import type { ActionModel, ChipModel, EmptyModel, FilterSheetModel } from "../model";
 import type { Translate } from "../text";
@@ -96,7 +97,7 @@ export function catalogPage(params: CatalogParams, data: CatalogData, titles: Ti
       // Une page de découverte ne dit pas toujours le type de ses titres : celui de la source.
       const item = raw.mediaType ? raw : { ...raw, mediaType: type === "movies" ? "movie" as const : "tv" as const };
       return posterCard({ item, status: titles.statusOf(item), marks: titles.marksOf(`${item.mediaType}:${item.id}`),
-        caption: null, maskedAllowed: titles.maskedAllowed, quickRequest: true }, ctx.platform, t);
+        caption: channelCaption(titles, item), maskedAllowed: titles.maskedAllowed, quickRequest: true }, ctx.platform, t);
     }),
     total: data.total,
     more: hasMore ? { page: String(params.page + 1) } : null,
