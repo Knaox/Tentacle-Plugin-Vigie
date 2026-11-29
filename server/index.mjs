@@ -17817,7 +17817,6 @@ function seasonPick(detail, localSeasons, specials, profiles, isAnime, platform,
       kind: "checkboxes",
       key: "seasons",
       label: t("seasonsTitle"),
-      hint: null,
       options: rows.map((r) => ({
         value: r.number,
         label: r.name,
