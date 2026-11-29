@@ -15353,11 +15353,13 @@ function posterCard(input, platform, t) {
   let primary = null;
   if (requestable) primary = title.mediaType === "tv" ? chooseSeasonsAction(item, t("chooseSeasons")) : requestMovieAction(item, t);
   else if (inLibrary2) primary = { kind: "host", id: "watch", label: t("watch"), style: "primary", host: { type: "title", act: "play", title } };
-  const host = (id, act, label) => ({ kind: "host", id, label, style: "plain", host: { type: "title", act, title } });
+  const host = (id, act, label, pressed) => ({ kind: "host", id, label, style: "plain", host: { type: "title", act, title }, ...pressed !== void 0 ? { pressed } : {} });
+  const listed = inLibrary2 ? marks?.watchlist === true : marks?.pending === true;
+  const liked = marks?.liked === true;
   const actions = [
     ...incomplete ? [chooseSeasonsAction(item, t("requestMoreSeasons"))] : [],
-    host("watchlist", "watchlist", t(watchlistKey(inLibrary2, inLibrary2 ? marks?.watchlist === true : marks?.pending === true))),
-    host("like", "like", t(likeKey(inLibrary2, marks?.liked === true))),
+    host("watchlist", "watchlist", t(watchlistKey(inLibrary2, listed)), listed),
+    host("like", "like", t(likeKey(inLibrary2, liked)), liked),
     host("rate", "rate", t("gestureRateTitle"))
   ];
   const score2 = marks?.score ?? null;
@@ -15368,6 +15370,7 @@ function posterCard(input, platform, t) {
     name,
     year: mediaYear(item),
     imageUrl: tmdbImage(item.posterPath, "w342"),
+    backdropUrl: tmdbImage(item.backdropPath, "w780"),
     state: stateBadge(status, platform, t),
     marks: markWords(marks, here, t),
     rating: score2 !== null ? { value: score2, mine: true } : vote > 0 ? { value: Math.round(vote * 10) / 10, mine: false } : null,
@@ -16191,7 +16194,15 @@ function searchPage(raw, hideMasked, titles2, platform, t) {
   let top = null;
   if (data.top?.kind === "media") {
     const item = data.top.item;
-    top = { kind: "media", label: t("topResult"), card: card(true)(item), backdropUrl: tmdbImage(item.backdropPath, "w1280"), overview: item.overview ?? null };
+    top = {
+      kind: "media",
+      label: t("topResult"),
+      card: card(true)(item),
+      backdropUrl: tmdbImage(item.backdropPath, "w1280"),
+      overview: item.overview ?? null,
+      typeLabel: t(item.mediaType === "tv" ? "typeSeries" : "typeMovie"),
+      moreInfo: t("moreInfo")
+    };
   } else if (data.top?.kind === "person") {
     const person = personChip(data.top.person, t);
     top = {
@@ -16681,17 +16692,17 @@ function image(url, alt = null) {
 }
 var titleKey2 = (t) => `${t.mediaType}:${t.tmdbId}`;
 var STATE_TONE = {
-  requested: "info",
+  requested: "brand",
   downloading: "info",
   importing: "info",
   stalled: "warning",
   available: "success",
-  partial: "warning"
+  partial: "success"
 };
 function stateBadge2(state3, short = false) {
   if (!state3) return null;
   const label = short ? state3.shortLabel : state3.label;
-  return { label: state3.percent != null ? `${label} \xB7 ${state3.percent} %` : label, tone: STATE_TONE[state3.state] };
+  return { label: state3.percent != null ? `${label} \xB7 ${state3.percent} %` : label, tone: STATE_TONE[state3.state], icon: STATE_ICON[state3.state] };
 }
 var STATE_ICON = {
   requested: "clock",
@@ -16773,7 +16784,14 @@ function callDo(method, path, body, op) {
   return { kind: "call", method, path: `/views/act${path}`, params: {}, body: out, after: "refresh" };
 }
 function action(a, op = null) {
-  const base = { id: a.id, label: a.label, icon: null, tone: STYLE[a.style], disabled: false };
+  const base = {
+    id: a.id,
+    label: a.label,
+    icon: null,
+    tone: STYLE[a.style],
+    disabled: false,
+    ...a.pressed !== void 0 ? { pressed: a.pressed } : {}
+  };
   switch (a.kind) {
     case "call":
       return { ...base, confirm: confirm(a.confirm), do: callDo(a.method, a.path, a.body, op) };
@@ -16801,6 +16819,7 @@ function gridItem(card) {
     title: card.name,
     subtitle: card.year || null,
     image: image(card.imageUrl, card.name),
+    backdrop: image(card.backdropUrl, card.name),
     badges: card.marks.slice(0, 4).map((m) => ({ label: m, tone: "neutral" })),
     band: stateBand(card.state),
     lines: [card.caption, card.masked].filter((x) => Boolean(x)),
@@ -16888,10 +16907,11 @@ function filterSections(sheet2) {
     }
   });
 }
+var TYPE_ICON = { all: "layers", movies: "film", movie: "film", tv: "tv", anime: "star" };
 function catalogNodes(page) {
   const nodes = [];
   if (page.back) nodes.push({ kind: "actions", style: "buttons", items: [action(page.back)] });
-  nodes.push({ kind: "text", text: page.title, style: "heading", tone: "neutral", clamp: null });
+  nodes.push({ kind: "text", text: page.title, style: "title", tone: "neutral", clamp: null });
   if (page.count) nodes.push({ kind: "text", text: page.count, style: "caption", tone: "neutral", clamp: null });
   nodes.push({
     kind: "tabs",
@@ -16899,8 +16919,15 @@ function catalogNodes(page) {
     param: "type",
     style: "segmented",
     selected: page.types.find((t) => t.selected)?.value ?? null,
-    tabs: page.types.map((t) => ({ value: t.value, label: t.label, badge: null, icon: null }))
+    tabs: page.types.map((t) => ({ value: t.value, label: t.label, badge: null, icon: TYPE_ICON[t.value] ?? null }))
   });
+  nodes.push({ kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [field2({
+    key: page.sort.param,
+    kind: "select",
+    label: page.sort.label,
+    value: page.sort.options.find((o) => o.selected)?.value ?? "",
+    options: page.sort.options.map((o) => ({ value: o.value, label: o.label, hint: null, image: null, disabled: false }))
+  })] }] });
   nodes.push({ kind: "filters", live: false, resultCount: page.total, sections: filterSections(page.filters) });
   if (page.pills.length > 0) {
     nodes.push({ kind: "actions", style: "buttons", items: [
@@ -16927,19 +16954,21 @@ function searchNodes(page) {
   if (page.top?.kind === "media") {
     const c = page.top.card;
     const item = gridItem(c);
+    const kind = [page.top.typeLabel, c.year].filter(Boolean).join(" \xB7 ");
     nodes.push({
       kind: "header",
+      eyebrow: page.top.label,
       title: c.name,
-      subtitle: page.top.label,
+      subtitle: null,
       image: image(c.imageUrl, c.name),
       backdrop: image(page.top.backdropUrl, c.name),
-      meta: [c.year].filter(Boolean),
+      meta: [kind, c.rating ? `\u2605 ${c.rating.value.toFixed(1)}` : ""].filter(Boolean),
       text: page.top.overview,
-      badges: item.band ? [{ label: item.band.label, tone: item.band.tone }] : [],
+      badges: item.band ? [{ label: item.band.label, tone: item.band.tone, icon: item.band.icon }] : [],
       logos: [],
       subject: item.subject,
       open: item.open,
-      actions: [...item.primary ? [item.primary] : [], ...item.open ? [item.open] : []]
+      actions: [...item.primary ? [item.primary] : [], ...item.open ? [{ ...item.open, label: page.top.moreInfo, tone: "secondary" }] : []]
     });
   } else if (page.top?.kind === "person") {
     const p = page.top.person;
@@ -16985,6 +17014,9 @@ function searchNodes(page) {
       actions: []
     }))
   }] });
+  for (const group of [page.movies, page.series]) {
+    if (group) nodes.push({ kind: "section", icon: null, title: group.title, subtitle: null, collapsed: null, actions: [], children: [posterGrid(group.cards, false)] });
+  }
   if (page.people) nodes.push({ kind: "section", icon: null, title: page.people.title, subtitle: null, collapsed: null, actions: [], children: [{
     kind: "grid",
     layout: "round",
@@ -17011,9 +17043,6 @@ function searchNodes(page) {
       actions: []
     }))
   }] });
-  for (const group of [page.movies, page.series]) {
-    if (group) nodes.push({ kind: "section", icon: null, title: group.title, subtitle: null, collapsed: null, actions: [], children: [posterGrid(group.cards, false)] });
-  }
   if (page.more) nodes.push({ kind: "actions", style: "buttons", items: [stateAction("more", page.more.label, page.more.params, "secondary")] });
   if (page.empty) nodes.push({ kind: "empty", empty: empty(page.empty) });
   return nodes;
@@ -17046,16 +17075,19 @@ function calendarNodes(page, anchor) {
       selected: page.scope.options.find((o) => o.selected)?.value ?? null,
       tabs: page.scope.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null }))
     },
-    { kind: "text", text: page.scope.hint, style: "caption", tone: "neutral", clamp: null },
+    // Comme `CalendarToolbar` : la portée à gauche, la disposition et les filtres au BOUT de la même rangée,
+    // puis la phrase de la portée.
     {
       kind: "tabs",
       sticky: false,
       param: "layout",
       style: "segmented",
+      align: "end",
       selected: page.layout.options.find((o) => o.selected)?.value ?? null,
       tabs: page.layout.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null }))
     },
-    { kind: "filters", live: false, resultCount: null, sections: filterSections(page.filters) }
+    { kind: "filters", live: false, align: "end", resultCount: null, sections: filterSections(page.filters) },
+    { kind: "text", text: page.scope.hint, style: "caption", tone: "neutral", clamp: null }
   ];
   if (page.building) nodes.push({ kind: "notice", tone: "info", title: null, text: page.building, actions: [] });
   const days = page.week ?? page.month?.weeks.flat() ?? page.list?.days ?? [];
@@ -17305,7 +17337,7 @@ function requestsNodes(page, t) {
       kind: "tabs",
       sticky: false,
       param: "filter",
-      style: "segmented",
+      style: "pills",
       selected: page.filters.find((c) => c.selected)?.value ?? "all",
       tabs: page.filters.map((c) => ({
         value: c.value,
@@ -17314,19 +17346,6 @@ function requestsNodes(page, t) {
         badge: c.count != null ? { label: String(c.count), tone: "neutral" } : null
       }))
     });
-    if (page.types) {
-      nodes.push({
-        kind: "tabs",
-        sticky: false,
-        param: "type",
-        style: "segmented",
-        selected: page.types.find((c) => c.selected)?.value ?? "all",
-        tabs: [
-          { value: "all", label: t("filterAllType"), badge: null, icon: null },
-          ...page.types.map((c) => ({ value: c.value, label: c.label, badge: null, icon: null }))
-        ]
-      });
-    }
     nodes.push({ kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [
       {
         key: "q",
@@ -17345,6 +17364,19 @@ function requestsNodes(page, t) {
         change: null
       }
     ] }] });
+    if (page.types) {
+      nodes.push({
+        kind: "tabs",
+        sticky: false,
+        param: "type",
+        style: "segmented",
+        selected: page.types.find((c) => c.selected)?.value ?? "all",
+        tabs: [
+          { value: "all", label: t("filterAllType"), badge: null, icon: null },
+          ...page.types.map((c) => ({ value: c.value, label: c.label, badge: null, icon: null }))
+        ]
+      });
+    }
   }
   const select2 = { actions: page.bulk.actions.map((a) => ({ ...action(a), do: callDo("POST", a.kind === "call" ? a.path : "", {}, a.id === "bulkDelete" ? "bulkDelete" : "bulkRetry") })) };
   for (const section3 of page.sections) {
@@ -17548,7 +17580,7 @@ function personPage(detail, credits, filter, titles2, platform, t) {
 }
 
 // server/views/schema/sheets-doc.ts
-var doc = (title, subtitle2, state3, body, refreshMs = null) => ({ contract: VIEW_CONTRACT, open: null, title, subtitle: subtitle2, state: state3, refreshMs, toolbar: [], body });
+var doc = (title, subtitle2, state3, body, refreshMs = null, width = null) => ({ contract: VIEW_CONTRACT, open: null, title, subtitle: subtitle2, state: state3, refreshMs, toolbar: [], body, ...width ? { width } : {} });
 var section2 = (title, children, subtitle2 = null) => ({ kind: "section", icon: null, title, subtitle: subtitle2, collapsed: null, actions: [], children });
 function restrictedDocument(title, text3) {
   return doc(title, null, {}, [{ kind: "notice", tone: "neutral", title, text: text3, actions: [] }]);
@@ -17582,7 +17614,7 @@ function personDocument(p, state3) {
     },
     posterGrid(p.filmography.cards, false)
   ]));
-  return doc(p.name, p.department, state3, body);
+  return doc(p.name, p.department, state3, body, null, "medium");
 }
 function seasonsForm(pick, id = "seasons") {
   if (pick.allTaken) return { kind: "notice", tone: "info", title: null, text: pick.allTaken, actions: [] };
@@ -17616,13 +17648,14 @@ function seasonsDocument(pick, more, state3) {
     seasonsForm(pick)
   ];
   if (more) body.push({ kind: "actions", style: "buttons", items: [more] });
-  return doc(pick.title, pick.hint, state3, body);
+  return doc(pick.title, pick.hint, state3, body, null, "narrow");
 }
 function titleDocument(h, b, pick, state3) {
-  const meta = [h.eyebrow, h.rating ? `\u2605 ${h.rating.value} (${h.rating.votes})` : "", h.certification ?? "", h.genres.join(", ")].filter(Boolean);
-  const badges = [stateBadge2(h.state), h.channel ? { label: h.channel, tone: "neutral" } : null].filter((x) => x !== null);
+  const meta = [h.rating ? `\u2605 ${h.rating.value} (${h.rating.votes})` : "", h.certification ?? "", ...h.genres].filter(Boolean);
+  const badges = [stateBadge2(h.state), h.channel ? { label: h.channel, tone: "neutral", icon: "play" } : null].filter((x) => x !== null);
   const body = [{
     kind: "header",
+    eyebrow: h.eyebrow || null,
     title: h.name,
     subtitle: h.originalName,
     image: image(h.posterUrl, h.name),
