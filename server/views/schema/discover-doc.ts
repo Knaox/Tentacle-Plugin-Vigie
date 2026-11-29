@@ -4,8 +4,8 @@
 
 import type { ViewGridItem, ViewNode } from "../contract/viewContractNodes";
 import type { DiscoverSection } from "../models/discover-page";
-import { action, image, stateBand, stateBadge } from "./build";
-import { cardAction, posterGrid } from "./cards-doc";
+import { action, image, stateBand } from "./build";
+import { cardAction, gridItem, posterGrid } from "./cards-doc";
 import type { ViewIcon } from "../contract/viewContract";
 
 /** Les quatre entrées du catalogue en TUILES à icône (`CatalogEntrances`) : films, séries, animés, filtres. */
@@ -41,12 +41,10 @@ export function discoverNodes(sections: readonly DiscoverSection[]): ViewNode[] 
         return section(strip.title, strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(strip.seeAll) }], "inbox");
       }
       case "week": {
+        // La carte des rangées (« Tendances ») : même survol, mêmes gestes, la note ; le ruban
+        // (« Demain · S2E4 ») tient la ligne du canal, comme la légende du `PosterCard` de CEF.
         const items: ViewGridItem[] = s.strip.cards.map((card) => ({
-          id: card.key, title: card.name, subtitle: card.ribbon, image: image(card.imageUrl, card.name),
-          badges: [stateBadge(card.state, true)].filter((b): b is NonNullable<typeof b> => b !== null), band: null,
-          lines: [], logos: [], progress: null, rating: null,
-          subject: card.open.kind === "view" ? card.open.view.params?.title ?? null : null,
-          open: action(card.open), primary: null, actions: [],
+          ...gridItem(card.poster), subtitle: card.ribbon, lines: card.poster.masked ? [card.poster.masked] : [],
         }));
         return section(s.strip.title, s.strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(s.strip.seeAll) }], "calendar");
       }

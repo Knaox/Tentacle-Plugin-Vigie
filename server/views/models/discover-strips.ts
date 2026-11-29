@@ -21,7 +21,9 @@ import { dayMonthOf, etaOf, shortDayLabel, tmdbImage, todayOf } from "../format"
 import type { ActionModel, PhraseModel, StateBadgeModel } from "../model";
 import type { Translate } from "../text";
 import type { ViewContext } from "../view-context";
-import { openTitleSheet } from "./poster-card";
+import { calendarAsMedia } from "../../../src/utils/as-media";
+import { emptyTitleContext, type TitleContext } from "../sources/title-context";
+import { openTitleSheet, posterCard, type PosterCardModel } from "./poster-card";
 import { stateBadge } from "./state-badge";
 
 const MAX_TILES = 14;
@@ -109,6 +111,8 @@ export interface WeekCard {
   ribbon: string;
   state: StateBadgeModel | null;
   open: ActionModel;
+  /** La MÊME carte que les rangées (`ThisWeekStrip` rend un `PosterCard`) : son survol, ses gestes. */
+  poster: PosterCardModel;
 }
 
 export interface WeekStrip {
@@ -124,7 +128,8 @@ const KIND_KEY: Record<CalendarItem["kind"], string> = {
 };
 
 /** `mine` : la semaine du compte (jour local posé) ; `global` : le repli, lu seulement si `mine` est vide. */
-export function weekStrip(mine: readonly CalendarItem[], global: readonly CalendarItem[], ctx: ViewContext, t: Translate): WeekStrip | null {
+export function weekStrip(mine: readonly CalendarItem[], global: readonly CalendarItem[], ctx: ViewContext, t: Translate,
+  titles: Pick<TitleContext, "marksOf" | "maskedAllowed"> = emptyTitleContext()): WeekStrip | null {
   const from = todayOf(ctx);
   const own = onePerTitle(mine);
   const items = own.length > 0 ? own : onePerTitle(
@@ -140,13 +145,18 @@ export function weekStrip(mine: readonly CalendarItem[], global: readonly Calend
     cards: items.slice(0, MAX_TILES).map((item) => {
       const what = item.kind === "episode" ? episodeLabel(item.seasonNumber, item.episodeNumber) : t(KIND_KEY[item.kind]);
       const day = shortDayLabel(item.date, ctx, t);
+      const status = calendarStatus(item);
+      // Sans « + » rapide : `ThisWeekStrip` ne passe pas `onQuickRequest` à son `PosterCard`.
+      const poster = posterCard({ item: calendarAsMedia(item), status, marks: titles.marksOf(`${item.mediaType}:${item.tmdbId}`),
+        caption: null, maskedAllowed: titles.maskedAllowed, quickRequest: false }, ctx.platform, t);
       return {
         key: item.id,
         name: item.title || t("untitled"),
         imageUrl: tmdbImage(item.posterPath, "w342"),
         ribbon: what ? `${day} · ${what}` : day,
-        state: stateBadge(calendarStatus(item), ctx.platform, t),
+        state: stateBadge(status, ctx.platform, t),
         open: openTitleSheet({ mediaType: item.mediaType, tmdbId: item.tmdbId }, item.title),
+        poster,
       };
     }),
   };

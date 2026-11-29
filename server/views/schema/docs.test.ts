@@ -41,6 +41,20 @@ test("Découvrir : servi puis relu = construit", () => {
   assert.equal(d.body[1].kind === "tabs" && d.body[1].sticky && d.body[1].tabs[0].icon, "compass", "accrochés, à icône");
 });
 
+test("Découvrir : la semaine a le survol des rangées (gestes, note), sans « + » rapide comme CEF", () => {
+  const sections = discoverPage({
+    rails: { trending: [movie(1)], movies: [], series: [], upcoming: [], anime: [], top: [] },
+    requests: null, week: weekStrip([item({ tmdbId: 4, requestStatus: null, state: undefined })], [], ctx, t), providers: [],
+  }, emptyTitleContext(), "web", t);
+  const grids = discoverNodes(sections).flatMap((n) => n.kind === "section" ? n.children : []).filter((n) => n.kind === "grid");
+  const week = grids.find((g) => g.kind === "grid" && g.items[0]?.id === "tv:4");
+  const card = week?.kind === "grid" ? week.items[0] : null;
+  assert.equal(card?.subtitle, "Demain · S1E2", "le ruban tient la ligne du canal");
+  assert.deepEqual(card?.actions.map((a) => a.id), ["watchlist", "like", "rate"]);
+  assert.equal(card?.primary, null, "pas de « Demander » rapide (ThisWeekStrip)");
+  assert.equal(card?.subject, "tv:4");
+});
+
 test("Catalogue : servi puis relu = construit, la suite par /views/hub/more", () => {
   const params = readCatalogParams({ preset: "popular:movies", genres: "28", providers: "8", from: "discover" });
   const page = catalogPage(params, { items: [movie(5), movie(6)], total: 60, capped: false, failed: false, providers: [{ id: 8, name: "Netflix", logoPath: "/n.png" }] }, emptyTitleContext(), ctx, t);

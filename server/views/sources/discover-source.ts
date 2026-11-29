@@ -66,7 +66,7 @@ export async function loadDiscoverData(fetch: SelfFetch, titles: TitleContext, c
   return {
     rails: Object.fromEntries(RAILS.map((id, i) => [id, results(rails[i])])) as Record<RailId, SeerrSearchResult[]>,
     requests: requests ? requestsStrip(list, byId, titles.gapsOf, countByGroup(requests.stats?.byStatus).active, ctx, t) : null,
-    week: weekStrip(own, applyLocalDays(global?.items ?? [], ctx.timeZone), ctx, t),
+    week: weekStrip(own, applyLocalDays(global?.items ?? [], ctx.timeZone), ctx, t, titles),
     providers: providers?.results ?? [],
   };
 }
