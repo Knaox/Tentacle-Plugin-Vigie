@@ -17801,6 +17801,32 @@ function titleDocument(h, b, pick, state3) {
     }))
   }]));
   const side = [];
+  if (h.providers.length > 0) side.push(section2(h.providersTitle, [{
+    kind: "list",
+    thumb: "square",
+    total: null,
+    empty: null,
+    more: null,
+    select: null,
+    items: h.providers.map((p, i) => ({
+      id: `provider-${i}`,
+      title: p.name,
+      subtitle: null,
+      text: null,
+      image: image(p.logoUrl, p.name),
+      icon: null,
+      badges: [],
+      meta: [],
+      logos: [],
+      progress: null,
+      subject: null,
+      open: null,
+      primary: null,
+      actions: [],
+      controls: [],
+      detail: []
+    }))
+  }]));
   if (b.releases) side.push(section2(b.releases.title, [
     ...b.releases.lines.map((line) => ({ kind: "text", text: line, style: "body", tone: "neutral", clamp: null })),
     ...b.releases.outlook ? [{ kind: "text", text: b.releases.outlook, style: "caption", tone: "neutral", clamp: null }] : []
@@ -18154,6 +18180,7 @@ function titleHeader(input, ctx, t) {
     gaps: status?.state === "partial" ? gapText(gapsFromSeasons(tv?.mediaInfo?.seasons), t, "long") : null,
     channel: verdict && !here ? channelOf(verdict, ctx, t) : null,
     providers: providers.map((p) => ({ name: p.name, logoUrl: tmdbImage(p.logoPath, "w92") })),
+    providersTitle: t("availableOn"),
     actions,
     request: movieFree ? {
       fields: usable.length > 0 ? [{ kind: "select", key: "profileId", label: t("profileLabel"), value: null, options: usable.map((p) => ({ value: p.id, label: p.name })) }] : [],
