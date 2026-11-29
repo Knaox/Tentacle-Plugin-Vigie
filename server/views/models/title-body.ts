@@ -11,6 +11,7 @@
  * l'ordre où elle se regarde) et les titres semblables.
  */
 
+import { channelCaption } from "./poster-card";
 import type { SeerrMovieDetail, SeerrSearchResult, SeerrTvDetail } from "../../../src/api/types";
 import type { AvailabilityVerdict, SeriesEpisodeStates } from "../../../src/api/types-releases";
 import { partsHere, sortParts } from "../../../src/utils/collection";
@@ -65,7 +66,7 @@ export function titleBody(input: BodyInput, titles: TitleContext, ctx: ViewConte
   const tv = mediaType === "tv" ? (detail as SeerrTvDetail) : null;
   const movie = mediaType === "movie" ? (detail as SeerrMovieDetail) : null;
   const card = (item: SeerrSearchResult) => posterCard({ item, status: titles.statusOf(item),
-    marks: titles.marksOf(`${item.mediaType}:${item.id}`), caption: null, maskedAllowed: titles.maskedAllowed, quickRequest: true }, ctx.platform, t);
+    marks: titles.marksOf(`${item.mediaType}:${item.id}`), caption: channelCaption(titles, item), maskedAllowed: titles.maskedAllowed, quickRequest: true }, ctx.platform, t);
 
   const next = tv?.nextEpisodeToAir;
   const nextDay = next?.airDate ?? null;

@@ -9,6 +9,7 @@
  * d'abord) en affiches, avec le « + » rapide.
  */
 
+import { channelCaption } from "./poster-card";
 import type { SeerrSearchResult } from "../../../src/api/types";
 import { filmography, type PersonCredits, type PersonDetail } from "../../../src/person/filmography";
 import { tmdbImage } from "../format";
@@ -55,7 +56,7 @@ export function personPage(
       ] },
       cards: shown.map((item) => posterCard({
         item, status: titles.statusOf(item), marks: titles.marksOf(`${item.mediaType}:${item.id}`),
-        caption: null, maskedAllowed: titles.maskedAllowed, quickRequest: true,
+        caption: channelCaption(titles, item), maskedAllowed: titles.maskedAllowed, quickRequest: true,
       }, platform, t)),
     },
   };
