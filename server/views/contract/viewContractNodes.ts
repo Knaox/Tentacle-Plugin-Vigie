@@ -187,7 +187,7 @@ export interface ViewRow {
 }
 
 /** L'habit d'une section (additif, 29/11). */
-export type ViewSectionLook = "settings";
+export type ViewSectionLook = "settings" | "card";
 
 export type ViewTextStyle = "body" | "caption" | "title" | "heading";
 
@@ -195,7 +195,7 @@ export type ViewTextStyle = "body" | "caption" | "title" | "heading";
 export type ViewNode =
   | { kind: "text"; text: string; style: ViewTextStyle; tone: ViewTone; clamp: number | null }
   /** `icon` : l'icône devant le titre de la section, sinon rien. */
-  /** `look` : `settings`, les LIGNES GROUPÉES des Réglages (ses listes en un panneau à séparateurs, tuile d'icône, état à droite, chevron ; la phrase sous le groupe), sinon le rendu d'avant. */
+  /** `look` : `settings`, les LIGNES GROUPÉES des Réglages (ses listes en un panneau à séparateurs, tuile d'icône, état à droite, chevron ; la phrase sous le groupe), `card` une carte bordée (titre, phrase, enfants), sinon le rendu d'avant. */
   | { kind: "section"; title: string | null; subtitle: string | null; collapsed: boolean | null; actions: ViewAction[]; children: ViewNode[]; icon: ViewIcon | null; look?: ViewSectionLook | null }
   /** `aside` : la DERNIÈRE colonne est une colonne de côté (plus étroite, ses sections en panneaux — la fiche d'un titre). */
   | { kind: "columns"; children: ViewNode[]; aside?: boolean }
