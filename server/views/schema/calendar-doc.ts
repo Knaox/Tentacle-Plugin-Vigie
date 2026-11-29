@@ -32,10 +32,12 @@ export function calendarNodes(page: CalendarPageModel, anchor: string): ViewNode
   const nodes: ViewNode[] = [
     { kind: "tabs", sticky: false, param: "scope", style: "segmented", selected: page.scope.options.find((o) => o.selected)?.value ?? null,
       tabs: page.scope.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null })) },
-    { kind: "text", text: page.scope.hint, style: "caption", tone: "neutral", clamp: null },
-    { kind: "tabs", sticky: false, param: "layout", style: "segmented", selected: page.layout.options.find((o) => o.selected)?.value ?? null,
+    // Comme `CalendarToolbar` : la portée à gauche, la disposition et les filtres au BOUT de la même rangée,
+    // puis la phrase de la portée.
+    { kind: "tabs", sticky: false, param: "layout", style: "segmented", align: "end", selected: page.layout.options.find((o) => o.selected)?.value ?? null,
       tabs: page.layout.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null })) },
-    { kind: "filters", live: false, resultCount: null, sections: filterSections(page.filters) },
+    { kind: "filters", live: false, align: "end", resultCount: null, sections: filterSections(page.filters) },
+    { kind: "text", text: page.scope.hint, style: "caption", tone: "neutral", clamp: null },
   ];
   if (page.building) nodes.push({ kind: "notice", tone: "info", title: null, text: page.building, actions: [] });
   const days = page.week ?? page.month?.weeks.flat() ?? page.list?.days ?? [];

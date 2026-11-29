@@ -3,7 +3,7 @@
 /* ------------------------------------------------------------------ */
 
 import { VIEW_CONTRACT, type ViewAction } from "../contract/viewContract";
-import type { ViewDocument, ViewNode } from "../contract/viewContractNodes";
+import type { ViewDocument, ViewNode, ViewWidth } from "../contract/viewContractNodes";
 import type { PersonPageModel } from "../models/person-page";
 import type { SeasonPickModel } from "../models/season-pick";
 import type { TitleBodyModel } from "../models/title-body";
@@ -11,8 +11,9 @@ import type { TitleHeaderModel } from "../models/title-header";
 import { action, callDo, field, image, stateBadge, titleKey } from "./build";
 import { posterGrid } from "./cards-doc";
 
-const doc = (title: string, subtitle: string | null, state: Record<string, string>, body: ViewNode[], refreshMs: number | null = null): ViewDocument =>
-  ({ contract: VIEW_CONTRACT, open: null, title, subtitle, state, refreshMs, toolbar: [], body });
+const doc = (title: string, subtitle: string | null, state: Record<string, string>, body: ViewNode[], refreshMs: number | null = null,
+  width: ViewWidth | null = null): ViewDocument =>
+  ({ contract: VIEW_CONTRACT, open: null, title, subtitle, state, refreshMs, toolbar: [], body, ...(width ? { width } : {}) });
 
 const section = (title: string, children: ViewNode[], subtitle: string | null = null): ViewNode =>
   ({ kind: "section", icon: null, title, subtitle, collapsed: null, actions: [], children });
@@ -33,7 +34,8 @@ export function personDocument(p: PersonPageModel, state: Record<string, string>
       tabs: p.filmography.filter.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null })) },
     posterGrid(p.filmography.cards, false),
   ]));
-  return doc(p.name, p.department, state, body);
+  // `PersonSheet` : une feuille `lg` (768).
+  return doc(p.name, p.department, state, body, null, "medium");
 }
 
 /** Le formulaire des saisons : cases, profil, « Demander N saisons » (mots par la porte des gestes). */
@@ -53,14 +55,16 @@ export function seasonsDocument(pick: SeasonPickModel, more: ViewAction | null, 
     seasonsForm(pick),
   ];
   if (more) body.push({ kind: "actions", style: "buttons", items: [more] });
-  return doc(pick.title, pick.hint, state, body);
+  // `QuickSeasonsSheet` : une feuille `sm` (448).
+  return doc(pick.title, pick.hint, state, body, null, "narrow");
 }
 
 export function titleDocument(h: TitleHeaderModel, b: TitleBodyModel, pick: SeasonPickModel | null, state: Record<string, string>): ViewDocument {
-  const meta = [h.eyebrow, h.rating ? `★ ${h.rating.value} (${h.rating.votes})` : "", h.certification ?? "", h.genres.join(", ")].filter(Boolean);
-  const badges = [stateBadge(h.state), h.channel ? { label: h.channel, tone: "neutral" as const } : null].filter((x): x is NonNullable<typeof x> => x !== null);
+  // `TitleHeader` : la méta en SURTITRE, puis la note et les genres ; l'état et le canal en pastilles à icône.
+  const meta = [h.rating ? `★ ${h.rating.value} (${h.rating.votes})` : "", h.certification ?? "", ...h.genres].filter(Boolean);
+  const badges = [stateBadge(h.state), h.channel ? { label: h.channel, tone: "neutral" as const, icon: "play" as const } : null].filter((x): x is NonNullable<typeof x> => x !== null);
   const body: ViewNode[] = [{
-    kind: "header", title: h.name, subtitle: h.originalName, image: image(h.posterUrl, h.name), backdrop: image(h.backdropUrl, h.name),
+    kind: "header", eyebrow: h.eyebrow || null, title: h.name, subtitle: h.originalName, image: image(h.posterUrl, h.name), backdrop: image(h.backdropUrl, h.name),
     meta, text: h.gaps, badges, logos: h.providers.map((p) => ({ label: p.name, image: image(p.logoUrl, p.name) })),
     subject: titleKey(h.title), open: null, actions: h.actions.map((a) => action(a)).slice(0, 6),
   }];

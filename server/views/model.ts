@@ -90,6 +90,8 @@ interface ActionBase {
   id: string;
   label: string;
   style: ActionStyle;
+  /** L'état d'une bascule (« Ma liste », « J'aime ») : allumée ou éteinte ; absent, rien n'est dit. */
+  pressed?: boolean;
 }
 
 export type ActionModel =

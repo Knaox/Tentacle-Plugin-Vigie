@@ -82,7 +82,7 @@ export const readIcon = (value: unknown): ViewIcon | null => readEnum(value, VIE
 /** La place d'un outil dans sa rangée : `end` seulement s'il est dit, sinon le début. */
 export const readAlign = (value: unknown): "start" | "end" => (value === "end" ? "end" : "start");
 
-const TONES: readonly ViewTone[] = ["neutral", "info", "success", "warning", "danger"];
+const TONES: readonly ViewTone[] = ["neutral", "info", "success", "warning", "danger", "brand"];
 export const readTone = (value: unknown): ViewTone => readEnum(value, TONES) ?? "neutral";
 
 const ACTION_TONES: readonly ViewActionTone[] = ["primary", "secondary", "danger", "quiet"];

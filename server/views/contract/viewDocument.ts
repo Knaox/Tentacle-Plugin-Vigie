@@ -92,7 +92,7 @@ export function readMorePage(
     : { items: readItems(raw.items, context, 200, (item) => readGridItem(item, context)), more };
 }
 
-const TONES: readonly ViewTone[] = ["neutral", "info", "success", "warning", "danger"];
+const TONES: readonly ViewTone[] = ["neutral", "info", "success", "warning", "danger", "brand"];
 
 /**
  * La réponse d'un `call`. Un corps qui n'est pas un objet vaut `{ ok }` selon

@@ -53,7 +53,8 @@ export const VIEW_RESERVED_PARAMS = ["lang", "client", "tz", "screen", "contract
 /** L'en-tête de toute requête d'une vue : le serveur refuse qu'elle sorte de `/api/plugins/<id>/`. */
 export const VIEW_REQUEST_HEADER = "x-tentacle-view";
 
-export type ViewTone = "neutral" | "info" | "success" | "warning" | "danger";
+/** `brand` : la couleur de la marque (un état « demandé », comme le violet de la référence) — une app d'avant le lit `neutral`. */
+export type ViewTone = "neutral" | "info" | "success" | "warning" | "danger" | "brand";
 /** Les tons d'un bouton. `primary` : le dégradé de la marque, une action par écran. */
 export type ViewActionTone = "primary" | "secondary" | "danger" | "quiet";
 /** Les icônes que l'app sait dessiner (liste fermée : une icône inconnue n'est pas dessinée). */

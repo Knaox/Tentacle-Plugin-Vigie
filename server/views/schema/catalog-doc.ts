@@ -2,7 +2,7 @@
 /*  Vigie — Le Catalogue et la recherche dans le contrat des vues       */
 /* ------------------------------------------------------------------ */
 
-import type { ViewField } from "../contract/viewContract";
+import type { ViewField, ViewIcon } from "../contract/viewContract";
 import type { ViewFilterSection, ViewNode } from "../contract/viewContractNodes";
 import type { FilterSheetModel } from "../model";
 import type { CatalogPageModel } from "../models/catalog-page";
@@ -38,13 +38,20 @@ export function filterSections(sheet: FilterSheetModel): ViewFilterSection[] {
   });
 }
 
+/** Les icônes du type (`BrowseToolbar` : calques, pellicule, écran, étincelle — l'étoile, faute d'étincelle au contrat). */
+const TYPE_ICON: Record<string, ViewIcon> = { all: "layers", movies: "film", movie: "film", tv: "tv", anime: "star" };
+
 export function catalogNodes(page: CatalogPageModel): ViewNode[] {
   const nodes: ViewNode[] = [];
   if (page.back) nodes.push({ kind: "actions", style: "buttons", items: [action(page.back)] });
-  nodes.push({ kind: "text", text: page.title, style: "heading", tone: "neutral", clamp: null });
+  // `BrowseView` : le grand titre, le compte, puis [type à icônes][tri][Filtres avancés] sur une rangée.
+  nodes.push({ kind: "text", text: page.title, style: "title", tone: "neutral", clamp: null });
   if (page.count) nodes.push({ kind: "text", text: page.count, style: "caption", tone: "neutral", clamp: null });
   nodes.push({ kind: "tabs", sticky: false, param: "type", style: "segmented", selected: page.types.find((t) => t.selected)?.value ?? null,
-    tabs: page.types.map((t) => ({ value: t.value, label: t.label, badge: null, icon: null })) });
+    tabs: page.types.map((t) => ({ value: t.value, label: t.label, badge: null, icon: TYPE_ICON[t.value] ?? null })) });
+  nodes.push({ kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [field({
+    key: page.sort.param, kind: "select", label: page.sort.label, value: page.sort.options.find((o) => o.selected)?.value ?? "",
+    options: page.sort.options.map((o) => ({ value: o.value, label: o.label, hint: null, image: null, disabled: false })) })] }] });
   nodes.push({ kind: "filters", live: false, resultCount: page.total, sections: filterSections(page.filters) });
   if (page.pills.length > 0) {
     nodes.push({ kind: "actions", style: "buttons", items: [
@@ -67,9 +74,13 @@ export function searchNodes(page: SearchPageModel): ViewNode[] {
   if (page.top?.kind === "media") {
     const c = page.top.card;
     const item = gridItem(c);
-    nodes.push({ kind: "header", title: c.name, subtitle: page.top.label, image: image(c.imageUrl, c.name), backdrop: image(page.top.backdropUrl, c.name),
-      meta: [c.year].filter(Boolean), text: page.top.overview, badges: item.band ? [{ label: item.band.label, tone: item.band.tone }] : [],
-      logos: [], subject: item.subject, open: item.open, actions: [...(item.primary ? [item.primary] : []), ...(item.open ? [item.open] : [])] });
+    // `TopResult` : surtitre « Meilleur résultat », « Film · 2021 », la note, l'état, deux lignes, puis l'action et « Plus d'infos ».
+    const kind = [page.top.typeLabel, c.year].filter(Boolean).join(" · ");
+    nodes.push({ kind: "header", eyebrow: page.top.label, title: c.name, subtitle: null, image: image(c.imageUrl, c.name), backdrop: image(page.top.backdropUrl, c.name),
+      meta: [kind, c.rating ? `★ ${c.rating.value.toFixed(1)}` : ""].filter(Boolean), text: page.top.overview,
+      badges: item.band ? [{ label: item.band.label, tone: item.band.tone, icon: item.band.icon }] : [],
+      logos: [], subject: item.subject, open: item.open,
+      actions: [...(item.primary ? [item.primary] : []), ...(item.open ? [{ ...item.open, label: page.top.moreInfo, tone: "secondary" as const }] : [])] });
   } else if (page.top?.kind === "person") {
     const p = page.top.person;
     nodes.push({ kind: "header", title: p.name, subtitle: page.top.label, image: image(p.imageUrl, p.name), backdrop: null,
@@ -80,13 +91,13 @@ export function searchNodes(page: SearchPageModel): ViewNode[] {
     kind: "grid", layout: "square", row: true, total: null, empty: null, more: null, select: null, seeAll: null,
     items: page.facets.items.map((f) => ({ id: f.open.id, title: f.label, subtitle: null, image: image(f.logoUrl, f.label), badges: [], band: null,
       lines: [], logos: [], progress: null, rating: null, subject: null, open: action(f.open), primary: null, actions: [] })) }] });
+  for (const group of [page.movies, page.series]) {
+    if (group) nodes.push({ kind: "section", icon: null, title: group.title, subtitle: null, collapsed: null, actions: [], children: [posterGrid(group.cards, false)] });
+  }
   if (page.people) nodes.push({ kind: "section", icon: null, title: page.people.title, subtitle: null, collapsed: null, actions: [], children: [{
     kind: "grid", layout: "round", row: true, total: null, empty: null, more: null, select: null, seeAll: null,
     items: page.people.items.map((p) => ({ id: `person-${p.id}`, title: p.name, subtitle: p.department, image: image(p.imageUrl, p.name),
       badges: [], band: null, lines: p.knownFor.slice(0, 2), logos: [], progress: null, rating: null, subject: null, open: action(p.open), primary: null, actions: [] })) }] });
-  for (const group of [page.movies, page.series]) {
-    if (group) nodes.push({ kind: "section", icon: null, title: group.title, subtitle: null, collapsed: null, actions: [], children: [posterGrid(group.cards, false)] });
-  }
   if (page.more) nodes.push({ kind: "actions", style: "buttons", items: [stateAction("more", page.more.label, page.more.params, "secondary")] });
   if (page.empty) nodes.push({ kind: "empty", empty: empty(page.empty)! });
   return nodes;

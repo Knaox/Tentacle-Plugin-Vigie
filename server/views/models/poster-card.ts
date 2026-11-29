@@ -41,6 +41,8 @@ export interface PosterCardModel {
   name: string;
   year: string;
   imageUrl: string | null;
+  /** Le fond 16:9 du titre (w780) : la mini-carte de son aperçu s'y pose. */
+  backdropUrl: string | null;
   state: StateBadgeModel | null;
   /** Les marques à montrer, en mots (la plaque d'icônes de l'app). */
   marks: string[];
@@ -123,12 +125,15 @@ export function posterCard(input: PosterInput, platform: ViewPlatform, t: Transl
   if (requestable) primary = title.mediaType === "tv" ? chooseSeasonsAction(item, t("chooseSeasons")) : requestMovieAction(item, t);
   else if (inLibrary) primary = { kind: "host", id: "watch", label: t("watch"), style: "primary", host: { type: "title", act: "play", title } };
 
-  const host = (id: string, act: "watchlist" | "like" | "rate", label: string): ActionModel =>
-    ({ kind: "host", id, label, style: "plain", host: { type: "title", act, title } });
+  const host = (id: string, act: "watchlist" | "like" | "rate", label: string, pressed?: boolean): ActionModel =>
+    ({ kind: "host", id, label, style: "plain", host: { type: "title", act, title }, ...(pressed !== undefined ? { pressed } : {}) });
+  // Les bascules disent leur état (`PosterHover` : signet plein si listé ou mis de côté, cœur plein si aimé).
+  const listed = inLibrary ? marks?.watchlist === true : marks?.pending === true;
+  const liked = marks?.liked === true;
   const actions: ActionModel[] = [
     ...(incomplete ? [chooseSeasonsAction(item, t("requestMoreSeasons"))] : []),
-    host("watchlist", "watchlist", t(watchlistKey(inLibrary, inLibrary ? marks?.watchlist === true : marks?.pending === true))),
-    host("like", "like", t(likeKey(inLibrary, marks?.liked === true))),
+    host("watchlist", "watchlist", t(watchlistKey(inLibrary, listed)), listed),
+    host("like", "like", t(likeKey(inLibrary, liked)), liked),
     host("rate", "rate", t("gestureRateTitle")),
   ];
 
@@ -140,6 +145,7 @@ export function posterCard(input: PosterInput, platform: ViewPlatform, t: Transl
     name,
     year: mediaYear(item),
     imageUrl: tmdbImage(item.posterPath, "w342"),
+    backdropUrl: tmdbImage(item.backdropPath, "w780"),
     state: stateBadge(status, platform, t),
     marks: markWords(marks, here, t),
     rating: score !== null ? { value: score, mine: true } : vote > 0 ? { value: Math.round(vote * 10) / 10, mine: false } : null,
