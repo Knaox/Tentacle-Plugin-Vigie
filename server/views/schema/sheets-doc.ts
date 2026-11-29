@@ -93,6 +93,10 @@ export function titleDocument(h: TitleHeaderModel, b: TitleBodyModel, pick: Seas
     items: b.cast.people.map((p, i) => ({ id: `cast-${i}`, title: p.name, subtitle: p.role, image: image(p.imageUrl, p.name), badges: [], band: null,
       lines: [], logos: [], progress: null, rating: null, subject: null, open: action(p.open), primary: null, actions: [] })) }]));
   const side: ViewNode[] = [];
+  // « Disponible sur » : les plateformes, logo et nom (`WatchProviders`).
+  if (h.providers.length > 0) side.push(section(h.providersTitle, [{ kind: "list", thumb: "square", total: null, empty: null, more: null, select: null,
+    items: h.providers.map((p, i) => ({ id: `provider-${i}`, title: p.name, subtitle: null, text: null, image: image(p.logoUrl, p.name), icon: null,
+      badges: [], meta: [], logos: [], progress: null, subject: null, open: null, primary: null, actions: [], controls: [], detail: [] })) }]));
   // « Sorties » : chaque canal sur sa ligne, puis la perspective en plus petit (`ReleasePanel`).
   if (b.releases) side.push(section(b.releases.title, [
     ...b.releases.lines.map((line) => ({ kind: "text" as const, text: line, style: "body" as const, tone: "neutral" as const, clamp: null })),
