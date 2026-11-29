@@ -24,18 +24,19 @@ export function restrictedDocument(title: string, text: string): ViewDocument {
 }
 
 export function personDocument(p: PersonPageModel, state: Record<string, string>): ViewDocument {
+  // `PersonSheet` : la photo, le métier, la bio à côté (le nom est le titre de la feuille) ; « Filmographie 174 »
+  // avec son segmenté à droite ; une feuille `lg` (768).
   const body: ViewNode[] = [
-    { kind: "header", title: p.name, subtitle: p.department, image: image(p.imageUrl, p.name), backdrop: null, meta: [], text: null,
-      badges: [], logos: [], subject: null, open: null, actions: [] },
+    { kind: "header", title: p.name, subtitle: p.department, image: image(p.imageUrl, p.name), backdrop: null, meta: [],
+      text: p.bio?.text ?? null, badges: [], logos: [], subject: null, open: null, actions: [] },
   ];
-  if (p.bio) body.push({ kind: "text", text: p.bio.text, style: "body", tone: "neutral", clamp: 5 });
-  body.push(section(`${p.filmography.title} (${p.filmography.count})`, [
-    { kind: "tabs", sticky: false, param: p.filmography.filter.param, style: "segmented", selected: p.filmography.filter.options.find((o) => o.selected)?.value ?? null,
+  body.push(section(p.filmography.title, [
+    { kind: "tabs", sticky: false, align: "end", param: p.filmography.filter.param, style: "segmented",
+      selected: p.filmography.filter.options.find((o) => o.selected)?.value ?? null,
       tabs: p.filmography.filter.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null })) },
     posterGrid(p.filmography.cards, false),
-  ]));
-  // `PersonSheet` : une feuille `lg` (768).
-  return doc(p.name, p.department, state, body, null, "medium");
+  ], String(p.filmography.count)));
+  return doc(p.name, null, state, body, null, "medium");
 }
 
 /** Le formulaire des saisons : cases, profil, « Demander N saisons » (mots par la porte des gestes). */
