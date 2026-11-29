@@ -11,6 +11,7 @@
  */
 
 import type { SeerrSearchResult } from "../../../src/api/types";
+import { channelCaption } from "./poster-card";
 import { MOVIE_GENRES } from "../../../src/constants/genres";
 import { mediaStateOf } from "../../../src/utils/media-status";
 import { tmdbImage } from "../format";
@@ -98,7 +99,7 @@ export function discoverPage(data: DiscoverData, titles: TitleContext, platform:
     .filter((i) => i.mediaType === "movie" || i.mediaType === "tv")
     .map((item) => posterCard({
       item, status: titles.statusOf(item), marks: titles.marksOf(`${item.mediaType}:${item.id}`),
-      caption: null, maskedAllowed: titles.maskedAllowed, quickRequest: true,
+      caption: channelCaption(titles, item), maskedAllowed: titles.maskedAllowed, quickRequest: true,
     }, platform, t));
   const rail = (id: RailId): DiscoverSection => ({
     kind: "rail", id, title: t(RAIL_TITLE[id]), seeAll: catalogAction("seeAll", t("seeAll"), { preset: RAIL_PRESET[id] }),

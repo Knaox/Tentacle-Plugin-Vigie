@@ -49,10 +49,18 @@ export interface PosterCardModel {
   /** Note sur 10 (TMDB), ou la sienne. */
   rating: { value: number; mine: boolean } | null;
   caption: string | null;
+  /** La ligne de SORTIE (« En streaming »), dite avec l'année sous l'affiche (`ChannelLine`). */
+  channel: string | null;
   masked: string | null;
   open: ActionModel;
   primary: ActionModel | null;
   actions: ActionModel[];
+}
+
+/** La légende de sortie d'un titre, si l'écran l'a lue (`withChannels`). */
+export function channelCaption(titles: { channelOf?(key: string): string | null }, item: Pick<SeerrSearchResult, "id" | "mediaType">): PosterInput["caption"] {
+  const text = titles.channelOf?.(`${item.mediaType}:${item.id}`) ?? null;
+  return text ? { kind: "channel", text } : null;
 }
 
 export const mediaName = (item: Pick<SeerrSearchResult, "title" | "name">): string => item.title ?? item.name ?? "";
@@ -150,7 +158,8 @@ export function posterCard(input: PosterInput, platform: ViewPlatform, t: Transl
     marks: markWords(marks, here, t),
     rating: score !== null ? { value: score, mine: true } : vote > 0 ? { value: Math.round(vote * 10) / 10, mine: false } : null,
     // Le canal se tait quand l'état dit déjà « là » ; ce qui manque, jamais.
-    caption: input.caption && !(here && input.caption.kind === "channel") ? input.caption.text : null,
+    caption: input.caption?.kind === "gap" ? input.caption.text : null,
+    channel: input.caption?.kind === "channel" && !here ? input.caption.text : null,
     masked: masked ? t("maskedResultLabel") : null,
     open: openTitleSheet(title, name),
     primary,
