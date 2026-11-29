@@ -378,18 +378,18 @@ function titleTarget(req) {
   if (!Number.isSafeInteger(req.tmdbId) || req.tmdbId <= 0) return requestPageTarget(req);
   return { kind: "title", mediaType: req.mediaType, tmdbId: req.tmdbId, fallback: requestPageTarget(req) };
 }
-function requestNotificationExtras(req, state3) {
-  const target = state3 === "available" ? titleTarget(req) : requestPageTarget(req);
-  return { target: JSON.stringify(target), state: state3 };
+function requestNotificationExtras(req, state2) {
+  const target = state2 === "available" ? titleTarget(req) : requestPageTarget(req);
+  return { target: JSON.stringify(target), state: state2 };
 }
-function requestNotificationData(req, text3, state3) {
+function requestNotificationData(req, text3, state2) {
   const data = {
     jellyfinUserId: req.jellyfinUserId,
     type: "request_status",
     title: text3.title,
     body: text3.body,
     refId: req.id,
-    ...requestNotificationExtras(req, state3)
+    ...requestNotificationExtras(req, state2)
   };
   noteNotificationTitle(data, { mediaType: req.mediaType, tmdbId: req.tmdbId });
   return data;
@@ -1054,40 +1054,40 @@ async function getUserSettings(db, jellyfinUserId) {
   );
   return rows.length > 0 ? rowToUserSettings(rows[0]) : null;
 }
-async function updateUserSettings(db, jellyfinUserId, patch2) {
+async function updateUserSettings(db, jellyfinUserId, patch3) {
   const sets = [];
   const params = [];
-  if (patch2.blocked !== void 0) {
+  if (patch3.blocked !== void 0) {
     sets.push("blocked = ?");
-    params.push(patch2.blocked ? 1 : 0);
+    params.push(patch3.blocked ? 1 : 0);
   }
-  if (patch2.dailyLimit !== void 0) {
+  if (patch3.dailyLimit !== void 0) {
     sets.push("daily_limit = ?");
-    params.push(patch2.dailyLimit);
+    params.push(patch3.dailyLimit);
   }
-  if (patch2.allowMovies !== void 0) {
+  if (patch3.allowMovies !== void 0) {
     sets.push("allow_movies = ?");
-    params.push(patch2.allowMovies ? 1 : 0);
+    params.push(patch3.allowMovies ? 1 : 0);
   }
-  if (patch2.allowTv !== void 0) {
+  if (patch3.allowTv !== void 0) {
     sets.push("allow_tv = ?");
-    params.push(patch2.allowTv ? 1 : 0);
+    params.push(patch3.allowTv ? 1 : 0);
   }
-  if (patch2.allowAnime !== void 0) {
+  if (patch3.allowAnime !== void 0) {
     sets.push("allow_anime = ?");
-    params.push(patch2.allowAnime ? 1 : 0);
+    params.push(patch3.allowAnime ? 1 : 0);
   }
-  if (patch2.jellyseerrUserId !== void 0) {
+  if (patch3.jellyseerrUserId !== void 0) {
     sets.push("jellyseerr_user_id = ?");
-    params.push(patch2.jellyseerrUserId);
+    params.push(patch3.jellyseerrUserId);
   }
-  if (patch2.jellyseerrLastSync !== void 0) {
+  if (patch3.jellyseerrLastSync !== void 0) {
     sets.push("jellyseerr_last_sync = ?");
-    params.push(patch2.jellyseerrLastSync);
+    params.push(patch3.jellyseerrLastSync);
   }
-  if (patch2.username !== void 0) {
+  if (patch3.username !== void 0) {
     sets.push("username = ?");
-    params.push(patch2.username);
+    params.push(patch3.username);
   }
   if (sets.length === 0) return;
   params.push(jellyfinUserId);
@@ -1196,8 +1196,8 @@ async function findDuplicate(db, jellyfinUserId, tmdbId, mediaType, seasons) {
   if (mediaType === "movie") return rowToRequest(rows[0]);
   const requestedSeasons = new Set(seasons ?? []);
   if (requestedSeasons.size === 0) return rowToRequest(rows[0]);
-  for (const row2 of rows) {
-    const existing = rowToRequest(row2);
+  for (const row3 of rows) {
+    const existing = rowToRequest(row3);
     const existingSeasons = new Set(existing.seasons ?? []);
     if (existingSeasons.size === 0) return existing;
     for (const s of requestedSeasons) {
@@ -1556,8 +1556,8 @@ function arrivalItemKey(seasonNumber, episodeNumber) {
   if (seasonNumber != null) return `S${seasonNumber}`;
   return "whole";
 }
-function rank(order, state3) {
-  return order.indexOf(state3);
+function rank(order, state2) {
+  return order.indexOf(state2);
 }
 function moreAdvanced(a, b) {
   return rank(ITEM_ORDER, a) > rank(ITEM_ORDER, b);
@@ -1583,14 +1583,14 @@ function titleArrival(entries) {
   if (items.length === 0) return null;
   const remaining = items.filter((i) => i.state !== "imported");
   if (remaining.length === 0) return { state: "importing", blockedItems: 0 };
-  let state3 = "blocked";
+  let state2 = "blocked";
   let blockedItems = 0;
   for (const item of remaining) {
     const s = item.state;
     if (s === "blocked") blockedItems++;
-    if (rank(TITLE_ORDER, s) > rank(TITLE_ORDER, state3)) state3 = s;
+    if (rank(TITLE_ORDER, s) > rank(TITLE_ORDER, state2)) state2 = s;
   }
-  return { state: state3, blockedItems };
+  return { state: state2, blockedItems };
 }
 function entryState(signals) {
   if (signals.stalled) return "blocked";
@@ -1939,9 +1939,9 @@ var seriesFactsKey = (tmdbId) => `seer:sonarr:facts:series:${tmdbId}`;
 function episodeKey(tmdbId, season, episode) {
   return `${tmdbId}:${airTimeKey(season, episode)}`;
 }
-function factOf(row2) {
-  const fact = { hasFile: row2.hasFile === true, monitored: row2.monitored === true };
-  if (row2.airDate && /^\d{4}-\d{2}-\d{2}$/.test(row2.airDate)) fact.airDate = row2.airDate;
+function factOf(row3) {
+  const fact = { hasFile: row3.hasFile === true, monitored: row3.monitored === true };
+  if (row3.airDate && /^\d{4}-\d{2}-\d{2}$/.test(row3.airDate)) fact.airDate = row3.airDate;
   return fact;
 }
 async function sonarrWindowFacts(cfg, from, to) {
@@ -1959,13 +1959,13 @@ async function sonarrWindowFacts(cfg, from, to) {
       if (rows === null) throw new Error("Sonarr injoignable (\xE9tat des \xE9pisodes)");
       const tmdbBySeries = /* @__PURE__ */ new Map();
       for (const [tmdbId, seriesId] of index) tmdbBySeries.set(seriesId, tmdbId);
-      for (const row2 of rows) {
-        const tmdbId = row2.seriesId != null ? tmdbBySeries.get(row2.seriesId) : void 0;
-        if (!tmdbId || row2.seasonNumber == null || row2.episodeNumber == null) continue;
-        const fact = factOf(row2);
-        facts.byEpisode.set(episodeKey(tmdbId, row2.seasonNumber, row2.episodeNumber), fact);
-        if (row2.airDate) {
-          const day = `${tmdbId}:${row2.airDate}`;
+      for (const row3 of rows) {
+        const tmdbId = row3.seriesId != null ? tmdbBySeries.get(row3.seriesId) : void 0;
+        if (!tmdbId || row3.seasonNumber == null || row3.episodeNumber == null) continue;
+        const fact = factOf(row3);
+        facts.byEpisode.set(episodeKey(tmdbId, row3.seasonNumber, row3.episodeNumber), fact);
+        if (row3.airDate) {
+          const day = `${tmdbId}:${row3.airDate}`;
           facts.byDay.set(day, [...facts.byDay.get(day) ?? [], fact]);
         }
       }
@@ -1984,9 +1984,9 @@ async function sonarrSeriesFacts(cfg, tmdbId) {
       const rows = await arrGet(server, `/api/v3/episode?seriesId=${seriesId}`);
       if (rows === null) throw new Error("Sonarr injoignable (\xE9pisodes de la s\xE9rie)");
       const facts = /* @__PURE__ */ new Map();
-      for (const row2 of rows) {
-        if (row2.seasonNumber == null || row2.episodeNumber == null) continue;
-        facts.set(airTimeKey(row2.seasonNumber, row2.episodeNumber), factOf(row2));
+      for (const row3 of rows) {
+        if (row3.seasonNumber == null || row3.episodeNumber == null) continue;
+        facts.set(airTimeKey(row3.seasonNumber, row3.episodeNumber), factOf(row3));
       }
       return facts;
     },
@@ -2025,8 +2025,8 @@ async function fetchQueue(server, path) {
   }
 }
 function isValidating2(r) {
-  const state3 = r.trackedDownloadState ?? "";
-  if (state3 === "importPending" || state3 === "importing") return true;
+  const state2 = r.trackedDownloadState ?? "";
+  if (state2 === "importPending" || state2 === "importing") return true;
   if (r.status === "completed") return true;
   return r.sizeleft === 0 && typeof r.size === "number" && r.size > 0;
 }
@@ -2216,20 +2216,20 @@ function parseContentKey(key) {
 function emptySnapshot() {
   return { moviesPresent: /* @__PURE__ */ new Set(), moviesDeparted: /* @__PURE__ */ new Map(), series: /* @__PURE__ */ new Map() };
 }
-function tally(into, id, row2) {
+function tally(into, id, row3) {
   const t = into.get(id) ?? { present: false, at: null };
-  t.present ||= row2.present;
-  if (row2.departedAt !== null) t.at = Math.max(t.at ?? 0, row2.departedAt);
+  t.present ||= row3.present;
+  if (row3.departedAt !== null) t.at = Math.max(t.at ?? 0, row3.departedAt);
   into.set(id, t);
 }
 function buildSnapshot(rows) {
   const movies = /* @__PURE__ */ new Map();
   const seasons = /* @__PURE__ */ new Map();
-  for (const row2 of rows) {
-    const parsed = parseContentKey(row2.key);
+  for (const row3 of rows) {
+    const parsed = parseContentKey(row3.key);
     if (!parsed) continue;
-    if (parsed.kind === "movie") tally(movies, String(parsed.tmdbId), row2);
-    else tally(seasons, `${parsed.tmdbId}:${parsed.season}`, row2);
+    if (parsed.kind === "movie") tally(movies, String(parsed.tmdbId), row3);
+    else tally(seasons, `${parsed.tmdbId}:${parsed.season}`, row3);
   }
   const snap = emptySnapshot();
   for (const [id, t] of movies) {
@@ -2337,10 +2337,10 @@ function signatureOf(page) {
 }
 function applyIncremental(byId, page, pageSize, total, hidden = 0) {
   const changed = [];
-  for (const row2 of page) {
-    const known = byId.get(row2.id);
-    if (!known || known.updatedAt !== row2.updatedAt || known.status !== row2.status || known.mediaStatus !== row2.mediaStatus) {
-      changed.push(row2);
+  for (const row3 of page) {
+    const known = byId.get(row3.id);
+    if (!known || known.updatedAt !== row3.updatedAt || known.status !== row3.status || known.mediaStatus !== row3.mediaStatus) {
+      changed.push(row3);
     }
   }
   const added = changed.filter((r) => !byId.has(r.id)).length;
@@ -2348,7 +2348,7 @@ function applyIncremental(byId, page, pageSize, total, hidden = 0) {
   if (total < after2) return { kind: "reload" };
   if (page.length >= pageSize && changed.length === page.length) return { kind: "reload" };
   if (total > after2) return { kind: "reload" };
-  for (const row2 of changed) byId.set(row2.id, row2);
+  for (const row3 of changed) byId.set(row3.id, row3);
   return { kind: "applied", changed };
 }
 function vanished(before, after2, truncated) {
@@ -2360,11 +2360,11 @@ function vanished(before, after2, truncated) {
 }
 function byTitleOf(rows) {
   const out = /* @__PURE__ */ new Map();
-  for (const row2 of rows) {
-    const key = `${row2.mediaType}:${row2.tmdbId}`;
+  for (const row3 of rows) {
+    const key = `${row3.mediaType}:${row3.tmdbId}`;
     const list = out.get(key);
-    if (list) list.push(row2);
-    else out.set(key, [row2]);
+    if (list) list.push(row3);
+    else out.set(key, [row3]);
   }
   return out;
 }
@@ -3125,8 +3125,8 @@ function stepBlocked(prev, seen, now) {
 }
 
 // server/arrival/arrival-notices.ts
-var postToCore = async (db, req, text3, state3) => {
-  await db.core.notification.create({ data: requestNotificationData(req, text3, state3) });
+var postToCore = async (db, req, text3, state2) => {
+  await db.core.notification.create({ data: requestNotificationData(req, text3, state2) });
 };
 function departureBody(title) {
   return `\xAB ${title} \xBB est en route`;
@@ -3141,10 +3141,10 @@ function keep(map, id, value2) {
 function keyOf(req, kind, cause) {
   return { jellyfinUserId: req.jellyfinUserId, mediaType: req.mediaType, tmdbId: req.tmdbId, kind, cause };
 }
-async function announce(db, req, key, text3, state3, post) {
+async function announce(db, req, key, text3, state2, post) {
   if (!await claimNotice(db, key, req.id)) return false;
   try {
-    await post(db, req, await text3(), state3);
+    await post(db, req, await text3(), state2);
     return true;
   } catch (err) {
     await releaseNotice(db, key).catch(() => {
@@ -4053,11 +4053,11 @@ async function invalidateStaleJellyseerrCache(config, db) {
     `SELECT jellyfin_user_id, jellyseerr_user_id FROM seer_user_settings WHERE jellyseerr_user_id IS NOT NULL`
   );
   let invalidated = 0;
-  for (const row2 of rows) {
-    if (!validIds.has(row2.jellyseerr_user_id)) {
+  for (const row3 of rows) {
+    if (!validIds.has(row3.jellyseerr_user_id)) {
       await db.execute(
         `UPDATE seer_user_settings SET updated_at = ${db.sql.now()}, jellyseerr_user_id = NULL, jellyseerr_last_sync = NULL WHERE jellyfin_user_id = ?`,
-        row2.jellyfin_user_id
+        row3.jellyfin_user_id
       );
       invalidated++;
     }
@@ -4457,34 +4457,34 @@ function asNumOrNull(v) {
 function asIdList(v) {
   return String(v ?? "").split(",").map((s) => Number(s.trim())).filter((n) => Number.isFinite(n) && n > 0);
 }
-function rowToMeta(row2) {
-  const ids2 = asIdList(row2.provider_ids);
+function rowToMeta(row3) {
+  const ids2 = asIdList(row3.provider_ids);
   return {
-    mediaType: row2.media_type === "tv" ? "tv" : "movie",
-    tmdbId: Number(row2.tmdb_id),
-    title: String(row2.title ?? ""),
-    posterPath: row2.poster_path ?? null,
-    backdropPath: row2.backdrop_path ?? null,
-    overview: row2.overview ?? null,
-    releaseDate: asDate(row2.release_date),
-    tmdbStatus: row2.tmdb_status ?? null,
-    digitalDate: asDate(row2.digital_date),
-    theatricalDate: asDate(row2.theatrical_date),
-    physicalDate: asDate(row2.physical_date),
-    releaseRegion: row2.release_region ?? null,
-    nextAirDate: asDate(row2.next_air_date),
-    nextSeason: asNum(row2.next_season),
-    nextEpisode: asNum(row2.next_episode),
-    lastAirDate: asDate(row2.last_air_date),
-    networks: row2.networks ?? null,
+    mediaType: row3.media_type === "tv" ? "tv" : "movie",
+    tmdbId: Number(row3.tmdb_id),
+    title: String(row3.title ?? ""),
+    posterPath: row3.poster_path ?? null,
+    backdropPath: row3.backdrop_path ?? null,
+    overview: row3.overview ?? null,
+    releaseDate: asDate(row3.release_date),
+    tmdbStatus: row3.tmdb_status ?? null,
+    digitalDate: asDate(row3.digital_date),
+    theatricalDate: asDate(row3.theatrical_date),
+    physicalDate: asDate(row3.physical_date),
+    releaseRegion: row3.release_region ?? null,
+    nextAirDate: asDate(row3.next_air_date),
+    nextSeason: asNum(row3.next_season),
+    nextEpisode: asNum(row3.next_episode),
+    lastAirDate: asDate(row3.last_air_date),
+    networks: row3.networks ?? null,
     providerIds: ids2,
-    voteAverage: asNumOrNull(row2.vote_average),
-    popularity: asNumOrNull(row2.popularity),
-    originalLanguage: row2.original_language || null,
-    genreIds: asIdList(row2.genre_ids),
-    isAnime: row2.is_anime === 1 || row2.is_anime === true,
+    voteAverage: asNumOrNull(row3.vote_average),
+    popularity: asNumOrNull(row3.popularity),
+    originalLanguage: row3.original_language || null,
+    genreIds: asIdList(row3.genre_ids),
+    isAnime: row3.is_anime === 1 || row3.is_anime === true,
     // Millisecondes entières, ou `Date` quand Prisma relit la colonne DATETIME.
-    expiresAt: readStoredDate(row2.expires_at)?.toISOString() ?? ""
+    expiresAt: readStoredDate(row3.expires_at)?.toISOString() ?? ""
   };
 }
 async function getTmdbMetaBulk(db, refs, includeExpired = true) {
@@ -4506,8 +4506,8 @@ async function getTmdbMetaBulk(db, refs, includeExpired = true) {
         type,
         ...slice2
       );
-      for (const row2 of rows) {
-        const meta = rowToMeta(row2);
+      for (const row3 of rows) {
+        const meta = rowToMeta(row3);
         out.set(tmdbKey(meta), meta);
       }
     }
@@ -4667,11 +4667,11 @@ function pickReleaseDates(groups, region) {
   const empty2 = { digital: null, theatrical: null, physical: null, region: null };
   if (!Array.isArray(groups) || groups.length === 0) return empty2;
   const wanted = region.toUpperCase();
-  const group = groups.find((g) => g.iso_3166_1?.toUpperCase() === wanted) ?? groups.find((g) => g.iso_3166_1?.toUpperCase() === "US") ?? groups[0];
-  if (!group?.release_dates?.length) return empty2;
+  const group2 = groups.find((g) => g.iso_3166_1?.toUpperCase() === wanted) ?? groups.find((g) => g.iso_3166_1?.toUpperCase() === "US") ?? groups[0];
+  if (!group2?.release_dates?.length) return empty2;
   const earliest = (types) => {
     let best = null;
-    for (const r of group.release_dates ?? []) {
+    for (const r of group2.release_dates ?? []) {
       if (typeof r.type !== "number" || !types.includes(r.type)) continue;
       const day = toDayString(r.release_date);
       if (day && (best === null || day < best)) best = day;
@@ -4687,7 +4687,7 @@ function pickReleaseDates(groups, region) {
       RELEASE_TYPE.PREMIERE
     ]),
     physical: earliest([RELEASE_TYPE.PHYSICAL, RELEASE_TYPE.TV]),
-    region: group.iso_3166_1?.toUpperCase() ?? null
+    region: group2.iso_3166_1?.toUpperCase() ?? null
   };
 }
 var DAY = 864e5;
@@ -5002,10 +5002,10 @@ var SEERR_OWNER_ID = 1;
 function pendingFixes(plan) {
   return plan.createRows.length + plan.renames.length + plan.clearLinks.length + plan.setLinks.length + plan.removeRows.length;
 }
-function linkStateOf(row2, seerr) {
-  if (!row2?.jellyseerrUserId) return "unlinked";
+function linkStateOf(row3, seerr) {
+  if (!row3?.jellyseerrUserId) return "unlinked";
   if (!seerr) return "linked";
-  return seerr.some((s) => s.id === row2.jellyseerrUserId) ? "linked" : "stale";
+  return seerr.some((s) => s.id === row3.jellyseerrUserId) ? "linked" : "stale";
 }
 function nameKey(value2) {
   return (value2 ?? "").normalize("NFD").replace(new RegExp("\\p{Diacritic}", "gu"), "").toLowerCase().trim();
@@ -5036,16 +5036,16 @@ function planUserSync(input) {
   }
   const needing = [];
   for (const [key, account] of accounts) {
-    const row2 = rows.get(key);
-    const ref = { id: row2?.jellyfinUserId ?? account.id, username: account.name };
-    if (!row2) plan.createRows.push({ id: account.id, name: account.name });
-    else if (account.name && row2.username !== account.name) {
-      plan.renames.push({ id: row2.jellyfinUserId, from: row2.username, to: account.name });
+    const row3 = rows.get(key);
+    const ref = { id: row3?.jellyfinUserId ?? account.id, username: account.name };
+    if (!row3) plan.createRows.push({ id: account.id, name: account.name });
+    else if (account.name && row3.username !== account.name) {
+      plan.renames.push({ id: row3.jellyfinUserId, from: row3.username, to: account.name });
     }
     if (account.isDisabled) plan.disabled.push(ref);
     if (!input.seerr) continue;
-    const outcome = linkOutcome(row2, account, seerrById.get(row2?.jellyseerrUserId ?? -1), seerrByJellyfin.get(key), accounts);
-    const previous = row2?.jellyseerrUserId ?? null;
+    const outcome = linkOutcome(row3, account, seerrById.get(row3?.jellyseerrUserId ?? -1), seerrByJellyfin.get(key), accounts);
+    const previous = row3?.jellyseerrUserId ?? null;
     if (outcome.clear !== void 0) plan.clearLinks.push({ ...ref, seerrId: outcome.clear });
     if (outcome.set) plan.setLinks.push({ ...ref, seerrId: outcome.set.id, previous, reason: "id" });
     else if (outcome.need) needing.push({ ref, account, previous });
@@ -5055,8 +5055,8 @@ function planUserSync(input) {
   if (input.seerr) plan.orphanSeerr = orphansOf(input.seerr, accounts, rows, plan, adopted);
   return plan;
 }
-function linkOutcome(row2, account, linked, match, accounts) {
-  const linkedId = row2?.jellyseerrUserId ?? null;
+function linkOutcome(row3, account, linked, match, accounts) {
+  const linkedId = row3?.jellyseerrUserId ?? null;
   let clear;
   if (linkedId !== null && !linked) {
     clear = linkedId;
@@ -5070,7 +5070,7 @@ function linkOutcome(row2, account, linked, match, accounts) {
 }
 function adoptByName(plan, needing, seerr, accounts, rows) {
   const taken = new Set(plan.setLinks.map((l) => l.seerrId));
-  for (const [key, row2] of rows) if (row2.jellyseerrUserId && accounts.has(key)) taken.add(row2.jellyseerrUserId);
+  for (const [key, row3] of rows) if (row3.jellyseerrUserId && accounts.has(key)) taken.add(row3.jellyseerrUserId);
   const free = seerr.filter((s) => {
     if (s.id === SEERR_OWNER_ID || taken.has(s.id)) return false;
     const owner = normalizeJellyfinId(s.jellyfinUserId);
@@ -5095,13 +5095,13 @@ function adoptByName(plan, needing, seerr, accounts, rows) {
 }
 function planDepartures(plan, input, accounts, rows) {
   const seen = /* @__PURE__ */ new Set();
-  for (const [key, row2] of rows) {
+  for (const [key, row3] of rows) {
     seen.add(key);
     if (accounts.has(key)) continue;
     const active = input.activeRequests.get(key) ?? 0;
-    const ref = { id: row2.jellyfinUserId, username: row2.username };
+    const ref = { id: row3.jellyfinUserId, username: row3.username };
     if (active === 0) plan.removeRows.push(ref);
-    else plan.gone.push({ ...ref, activeRequests: active, seerrId: row2.jellyseerrUserId });
+    else plan.gone.push({ ...ref, activeRequests: active, seerrId: row3.jellyseerrUserId });
   }
   for (const [key, active] of input.activeRequests) {
     if (seen.has(key) || accounts.has(key) || active === 0) continue;
@@ -5111,7 +5111,7 @@ function planDepartures(plan, input, accounts, rows) {
 function orphansOf(seerr, accounts, rows, plan, adopted) {
   const shown = new Set(plan.gone.map((g) => g.seerrId).filter((id) => id !== null));
   const inUse = new Set(adopted);
-  for (const [key, row2] of rows) if (row2.jellyseerrUserId && accounts.has(key)) inUse.add(row2.jellyseerrUserId);
+  for (const [key, row3] of rows) if (row3.jellyseerrUserId && accounts.has(key)) inUse.add(row3.jellyseerrUserId);
   return seerr.filter((s) => {
     if (s.id === SEERR_OWNER_ID || shown.has(s.id) || inUse.has(s.id)) return false;
     const owner = normalizeJellyfinId(s.jellyfinUserId);
@@ -5439,34 +5439,34 @@ function isWorkerRunning() {
 var AVAILABLE2 = 5;
 var COMPLETED = 5;
 var PARTIAL = 4;
-function requestedSeasonsHere(row2, seasonStates) {
-  const requested2 = (row2.seasons ?? []).filter((s) => typeof s.seasonNumber === "number");
+function requestedSeasonsHere(row3, seasonStates) {
+  const requested2 = (row3.seasons ?? []).filter((s) => typeof s.seasonNumber === "number");
   if (requested2.length === 0) return "unknown";
   const states = new Map(seasonStates ?? []);
-  for (const s of row2.media?.seasons ?? []) {
+  for (const s of row3.media?.seasons ?? []) {
     if (typeof s.status === "number") states.set(s.seasonNumber, s.status);
   }
   let here = 0;
   let some = 0;
   let known = 0;
   for (const s of requested2) {
-    const state3 = states.get(s.seasonNumber);
-    if (state3 === AVAILABLE2 || s.status === COMPLETED) here++;
-    else if (state3 === PARTIAL) some++;
-    if (state3 !== void 0 || s.status === COMPLETED) known++;
+    const state2 = states.get(s.seasonNumber);
+    if (state2 === AVAILABLE2 || s.status === COMPLETED) here++;
+    else if (state2 === PARTIAL) some++;
+    if (state2 !== void 0 || s.status === COMPLETED) known++;
   }
   if (here === requested2.length) return "all";
   if (here + some > 0) return "some";
   return known === requested2.length ? "none" : "unknown";
 }
-function resolveRequestStatus(row2, local, seasonStates, library = "unknown") {
-  let status = mapSeerrStatus(row2.status, row2.media?.status, row2.media?.downloadStatus);
+function resolveRequestStatus(row3, local, seasonStates, library = "unknown") {
+  let status = mapSeerrStatus(row3.status, row3.media?.status, row3.media?.downloadStatus);
   if (status === "partially_available") {
-    const here = requestedSeasonsHere(row2, seasonStates);
+    const here = requestedSeasonsHere(row3, seasonStates);
     if (here === "all") status = "available";
     else if (here === "none") {
-      const downloads = row2.media?.downloadStatus;
-      status = mapSeerrStatus(row2.status, downloads && downloads.length > 0 ? 3 : 2, downloads);
+      const downloads = row3.media?.downloadStatus;
+      status = mapSeerrStatus(row3.status, downloads && downloads.length > 0 ? 3 : 2, downloads);
     }
   }
   if (library === "unknown" && local?.status === "available" && (status === "approved" || status === "unavailable" || status === "deleted")) {
@@ -5476,29 +5476,29 @@ function resolveRequestStatus(row2, local, seasonStates, library = "unknown") {
 }
 
 // server/live/request-row.ts
-function factsOfRow(row2) {
-  const type = row2.media?.mediaType === "tv" ? "tv" : row2.media?.mediaType === "movie" ? "movie" : null;
-  const tmdbId = Number(row2.media?.tmdbId);
+function factsOfRow(row3) {
+  const type = row3.media?.mediaType === "tv" ? "tv" : row3.media?.mediaType === "movie" ? "movie" : null;
+  const tmdbId = Number(row3.media?.tmdbId);
   if (!type || !Number.isSafeInteger(tmdbId) || tmdbId <= 0) return null;
-  const downloading = (row2.media?.downloadStatus?.length ?? 0) > 0;
+  const downloading = (row3.media?.downloadStatus?.length ?? 0) > 0;
   const own = {
-    status: row2.status,
-    is4k: row2.is4k === true,
-    seasons: (row2.seasons ?? []).map((s) => s.seasonNumber).filter((n) => typeof n === "number"),
-    createdAt: row2.createdAt ?? null
+    status: row3.status,
+    is4k: row3.is4k === true,
+    seasons: (row3.seasons ?? []).map((s) => s.seasonNumber).filter((n) => typeof n === "number"),
+    createdAt: row3.createdAt ?? null
   };
   const base = factsFor(type, tmdbId, { downloading });
   return { type, facts: { ...base, requests: [...base.requests ?? [], own] } };
 }
-function correctRequestRow(row2, seasonStates) {
-  const read2 = factsOfRow(row2);
-  if (!read2) return { row: row2, seasonStates, library: "unknown" };
+function correctRequestRow(row3, seasonStates) {
+  const read2 = factsOfRow(row3);
+  if (!read2) return { row: row3, seasonStates, library: "unknown" };
   const { facts, type } = read2;
   const library = facts.library.state;
-  const mediaStatus = correctMediaStatus(type, row2.media?.status, facts);
-  let mediaSeasons = row2.media?.seasons;
+  const mediaStatus = correctMediaStatus(type, row3.media?.status, facts);
+  let mediaSeasons = row3.media?.seasons;
   let states = seasonStates;
-  let requestSeasons2 = row2.seasons;
+  let requestSeasons2 = row3.seasons;
   if (type === "tv") {
     const gone = (s) => library === "gone" || facts.library.goneSeasons.has(s);
     mediaSeasons = mediaSeasons?.map((s) => ({ ...s, status: correctSeasonStatus(s.seasonNumber, s.status, facts) }));
@@ -5509,21 +5509,21 @@ function correctRequestRow(row2, seasonStates) {
     }
     requestSeasons2 = requestSeasons2?.map((s) => gone(s.seasonNumber) && s.status === REQUEST.COMPLETED ? { ...s, status: REQUEST.APPROVED } : s);
   }
-  if (mediaStatus === row2.media?.status && mediaSeasons === row2.media?.seasons && requestSeasons2 === row2.seasons && states === seasonStates) {
-    return { row: row2, seasonStates, library };
+  if (mediaStatus === row3.media?.status && mediaSeasons === row3.media?.seasons && requestSeasons2 === row3.seasons && states === seasonStates) {
+    return { row: row3, seasonStates, library };
   }
   return {
     row: {
-      ...row2,
+      ...row3,
       seasons: requestSeasons2,
-      media: row2.media ? { ...row2.media, status: mediaStatus, seasons: mediaSeasons } : row2.media
+      media: row3.media ? { ...row3.media, status: mediaStatus, seasons: mediaSeasons } : row3.media
     },
     seasonStates: states,
     library
   };
 }
-function resolveLiveStatus(row2, local, seasonStates) {
-  const fixed = correctRequestRow(row2, seasonStates);
+function resolveLiveStatus(row3, local, seasonStates) {
+  const fixed = correctRequestRow(row3, seasonStates);
   return resolveRequestStatus(fixed.row, local, fixed.seasonStates, fixed.library);
 }
 
@@ -5739,8 +5739,8 @@ async function buildMergedRows(db, cfg, user, log) {
     `SELECT * FROM seer_requests WHERE jellyfin_user_id = ? AND seerr_request_id IS NOT NULL`,
     user.userId
   );
-  for (const row2 of allLocalRows) {
-    const r = rowToRequest(row2);
+  for (const row3 of allLocalRows) {
+    const r = rowToRequest(row3);
     if (r.seerrRequestId) localBySeerrId.set(r.seerrRequestId, r);
   }
   let seerrRows = [];
@@ -6553,26 +6553,26 @@ function num2(v) {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
 }
-function rowToRecord(row2) {
+function rowToRecord(row3) {
   return {
-    mediaType: row2.media_type === "tv" ? "tv" : "movie",
-    tmdbId: num2(row2.tmdb_id),
-    lang: String(row2.lang ?? "en"),
-    title: String(row2.title ?? ""),
-    originalTitle: row2.original_title ?? null,
-    releaseDate: row2.release_date ?? null,
-    popularity: num2(row2.popularity),
-    voteCount: num2(row2.vote_count),
-    voteAverage: num2(row2.vote_average),
-    posterPath: row2.poster_path ?? null,
-    backdropPath: row2.backdrop_path ?? null,
-    originalLanguage: row2.original_language ?? null,
-    genreIds: String(row2.genre_ids ?? "").split(",").map(Number).filter((n) => Number.isFinite(n) && n > 0)
+    mediaType: row3.media_type === "tv" ? "tv" : "movie",
+    tmdbId: num2(row3.tmdb_id),
+    lang: String(row3.lang ?? "en"),
+    title: String(row3.title ?? ""),
+    originalTitle: row3.original_title ?? null,
+    releaseDate: row3.release_date ?? null,
+    popularity: num2(row3.popularity),
+    voteCount: num2(row3.vote_count),
+    voteAverage: num2(row3.vote_average),
+    posterPath: row3.poster_path ?? null,
+    backdropPath: row3.backdrop_path ?? null,
+    originalLanguage: row3.original_language ?? null,
+    genreIds: String(row3.genre_ids ?? "").split(",").map(Number).filter((n) => Number.isFinite(n) && n > 0)
   };
 }
 async function loadTitles(db, index) {
   const rows = await db.query(`SELECT * FROM seer_search_titles`);
-  for (const row2 of rows) index.upsert(rowToRecord(row2));
+  for (const row3 of rows) index.upsert(rowToRecord(row3));
   return rows.length;
 }
 var TITLE_KEY = ["media_type", "tmdb_id", "lang"];
@@ -6671,12 +6671,12 @@ async function clearTitles(db) {
 var META_KEY = "live:storage-outages";
 var KEEP_MS = 31 * 864e5;
 var MAX_KEPT = 8;
-function nextOutages(outages, state3, now) {
+function nextOutages(outages, state2, now) {
   const open = outages.find((o) => o.end === null);
-  if (state3 === "down" && !open) {
+  if (state2 === "down" && !open) {
     return [...outages, { start: now, end: null }].filter((o) => o.end === null || now - o.end < KEEP_MS).slice(-MAX_KEPT);
   }
-  if (state3 === "ok" && open) return outages.map((o) => o === open ? { ...o, end: now } : o);
+  if (state2 === "ok" && open) return outages.map((o) => o === open ? { ...o, end: now } : o);
   return null;
 }
 function outageWindows(outages, now) {
@@ -6694,9 +6694,9 @@ function parse(raw) {
 function createOutageLog(db) {
   let outages = null;
   return {
-    async observe(state3, now) {
+    async observe(state2, now) {
       if (outages === null) outages = parse(await readMeta(db, META_KEY).catch(() => null));
-      const next = nextOutages(outages, state3, now);
+      const next = nextOutages(outages, state2, now);
       if (next) {
         outages = next;
         await writeMeta(db, META_KEY, JSON.stringify(next.map((o) => [o.start, o.end]))).catch(() => void 0);
@@ -6771,12 +6771,12 @@ async function readStorage(db, seen) {
   const down = [];
   let unknown = false;
   for (const path of locations) {
-    const state3 = await locationState(s, path);
+    const state2 = await locationState(s, path);
     const id = fingerprint(path);
-    if (state3 === "filled") {
+    if (state2 === "filled") {
       if (!seen.includes(id)) seen.push(id);
-    } else if ((state3 === "unreachable" || state3 === "empty") && seen.includes(id)) down.push(path);
-    else if (state3 === "unknown") unknown = true;
+    } else if ((state2 === "unreachable" || state2 === "empty") && seen.includes(id)) down.push(path);
+    else if (state2 === "unknown") unknown = true;
   }
   if (down.length > 0) return { state: "down", down };
   return { state: unknown ? "unknown" : "ok", down };
@@ -8121,8 +8121,8 @@ async function buildEveryoneRows(db, cfg, log) {
   const allLocalRows = await db.query(
     `SELECT * FROM seer_requests WHERE seerr_request_id IS NOT NULL`
   );
-  for (const row2 of allLocalRows) {
-    const r = rowToRequest(row2);
+  for (const row3 of allLocalRows) {
+    const r = rowToRequest(row3);
     if (r.seerrRequestId) localBySeerrId.set(r.seerrRequestId, r);
   }
   let seerrRows = [];
@@ -8929,10 +8929,10 @@ async function fetchPage2(cfg, skip, take = PAGE_SIZE2) {
   return await res.json();
 }
 function absorb(rows, into) {
-  for (const row2 of rows ?? []) {
-    if (typeof row2.tmdbId !== "number" || row2.mediaType !== "movie" && row2.mediaType !== "tv") continue;
-    if (typeof row2.status === "number") into.set(`${row2.mediaType}:${row2.tmdbId}`, row2.status);
-    if (row2.updatedAt && row2.updatedAt > newestSeen) newestSeen = row2.updatedAt;
+  for (const row3 of rows ?? []) {
+    if (typeof row3.tmdbId !== "number" || row3.mediaType !== "movie" && row3.mediaType !== "tv") continue;
+    if (typeof row3.status === "number") into.set(`${row3.mediaType}:${row3.tmdbId}`, row3.status);
+    if (row3.updatedAt && row3.updatedAt > newestSeen) newestSeen = row3.updatedAt;
   }
 }
 async function fullReload(cfg) {
@@ -9039,8 +9039,8 @@ function stateOfItem(item, facts, queue, today) {
   const request = fromRequest(item.requestStatus);
   if (item.mediaType === "movie") {
     const queued3 = queue.movies.get(item.tmdbId);
-    const state4 = movieState(mediaStatusOf("movie", item.tmdbId), queued3, request);
-    return { state: state4, percent: state4 === "downloading" ? queued3?.percent ?? null : null };
+    const state3 = movieState(mediaStatusOf("movie", item.tmdbId), queued3, request);
+    return { state: state3, percent: state3 === "downloading" ? queued3?.percent ?? null : null };
   }
   const media = mediaStatusOf("tv", item.tmdbId);
   const fallback = media === 5 ? item.date <= today ? "available" : null : media === 2 || media === 3 ? "requested" : request;
@@ -9056,8 +9056,8 @@ function stateOfItem(item, facts, queue, today) {
   }
   fact = withoutDeletedFile(fact, item.tmdbId, item.seasonNumber);
   const queued2 = queue.episodes.get(key);
-  const state3 = episodeState(fact, queued2, fallback);
-  return { state: state3, percent: state3 === "downloading" ? queued2?.percent ?? null : null };
+  const state2 = episodeState(fact, queued2, fallback);
+  return { state: state2, percent: state2 === "downloading" ? queued2?.percent ?? null : null };
 }
 async function attachItemStates(cfg, res, today) {
   if (res.items.length === 0) return res;
@@ -9084,9 +9084,9 @@ async function seriesEpisodeStates(cfg, tmdbId) {
     const season = Number(/^S(\d+)E/.exec(key)?.[1]);
     const fact = withoutDeletedFile(raw, tmdbId, season) ?? raw;
     const queued2 = queue.episodes.get(`${tmdbId}:${key}`);
-    const state3 = episodeState(fact, queued2, null);
-    if (state3) states[key] = state3;
-    if (state3 === "downloading" && queued2?.percent != null) percents[key] = Math.round(queued2.percent);
+    const state2 = episodeState(fact, queued2, null);
+    if (state2) states[key] = state2;
+    if (state2 === "downloading" && queued2?.percent != null) percents[key] = Math.round(queued2.percent);
     if (fact.airDate) byDay.set(fact.airDate, [...byDay.get(fact.airDate) ?? [], key]);
     if (season > 0) seasons.add(season);
   }
@@ -11619,7 +11619,7 @@ var WAITING3 = /* @__PURE__ */ new Set([
   "retry_pending"
 ]);
 var RANK2 = { blocked: 1, pending: 2, importing: 3, arriving: 4 };
-var still = (state3) => ({ state: state3, percent: null, etaSeconds: null });
+var still = (state2) => ({ state: state2, percent: null, etaSeconds: null });
 function etaOf(download) {
   const eta = download.etaSeconds;
   return download.status === "downloading" && typeof eta === "number" && Number.isFinite(eta) && eta > 0 ? Math.round(eta) : null;
@@ -11690,9 +11690,9 @@ function clipOverview(raw) {
   return `${cut.slice(0, space > 0 ? space : OVERVIEW_MAX)}\u2026`;
 }
 var refOf = (k) => ({ mediaType: k.mediaType, tmdbId: k.tmdbId });
-function withOverview(state3, meta) {
+function withOverview(state2, meta) {
   const overview = clipOverview(meta?.overview);
-  return overview ? { ...state3, overview } : state3;
+  return overview ? { ...state2, overview } : state2;
 }
 
 // server/routes-titles.ts
@@ -11720,9 +11720,9 @@ function registerTitleRoutes(app, db, getWorkerConfig2) {
         continue;
       }
       const status = statusFor({ key: k.key, mediaType: k.mediaType, tmdbId: k.tmdbId, remoteStatus: void 0 });
-      const state3 = titleStateFor(k.mediaType, k.tmdbId, status, rights, lang);
+      const state2 = titleStateFor(k.mediaType, k.tmdbId, status, rights, lang);
       const page = titlePage(k.mediaType, k.tmdbId, rights, lang);
-      items[k.key] = withOverview(page ? { ...state3, page } : state3, meta.get(tmdbKey(refOf(k))));
+      items[k.key] = withOverview(page ? { ...state2, page } : state2, meta.get(tmdbKey(refOf(k))));
     }
     return { items };
   });
@@ -11885,11 +11885,11 @@ function coreLibraryStore(db) {
   return {
     async signature() {
       try {
-        const [row2] = await db.query(
+        const [row3] = await db.query(
           "SELECT COUNT(*) AS total, COUNT(removedAt) AS departed, MAX(removedAt) AS last FROM library_known_id"
         );
         warned2 = false;
-        return { total: Number(row2?.total ?? 0), departed: Number(row2?.departed ?? 0), last: ms(row2?.last) };
+        return { total: Number(row3?.total ?? 0), departed: Number(row3?.departed ?? 0), last: ms(row3?.last) };
       } catch (err) {
         return unusable(err);
       }
@@ -12320,10 +12320,10 @@ function collapseSeriesInDay(items) {
     if (bucket) bucket.push(item);
     else groups.set(key, [item]);
   }
-  return Array.from(groups.values()).map((group) => ({
-    ...group[0],
-    group,
-    rangeLabel: group.length > 1 ? episodeRange(group) : null
+  return Array.from(groups.values()).map((group2) => ({
+    ...group2[0],
+    group: group2,
+    rangeLabel: group2.length > 1 ? episodeRange(group2) : null
   }));
 }
 
@@ -12404,8 +12404,8 @@ function strongest(a, b) {
   if (here(a) !== here(b) || a.state === "partial" || b.state === "partial") return { state: "partial", percent: null };
   return RANK3[b.state] > RANK3[a.state] ? b : a;
 }
-function stateFromItem(state3, percent) {
-  return state3 ? { state: state3, percent: state3 === "downloading" ? percent ?? null : null } : null;
+function stateFromItem(state2, percent) {
+  return state2 ? { state: state2, percent: state2 === "downloading" ? percent ?? null : null } : null;
 }
 function calendarStatus(item) {
   if (item.state !== void 0) return stateFromItem(item.state, item.percent);
@@ -14626,8 +14626,8 @@ function platformKey(base, platform) {
 }
 
 // server/views/models/state-badge.ts
-function labels(state3, platform, t) {
-  switch (state3) {
+function labels(state2, platform, t) {
+  switch (state2) {
     case "requested":
       return { long: t("stRequested"), short: t("stRequested") };
     case "downloading":
@@ -15477,16 +15477,16 @@ function catalogAction(id, label, params) {
 function heroSlide(item, t) {
   const title = titleRefOf(item);
   const name = mediaName(item) || t("untitled");
-  const state3 = mediaStateOf(item.mediaInfo?.status);
+  const state2 = mediaStateOf(item.mediaInfo?.status);
   const meta = [
     t(title.mediaType === "tv" ? "typeSeries" : "typeMovie"),
     mediaYear(item),
     (item.voteAverage ?? 0) > 0 ? `\u2605 ${item.voteAverage.toFixed(1)}` : ""
   ].filter(Boolean).join(" \xB7 ");
   let primary = null;
-  if (state3 === "available" || state3 === "partial") {
+  if (state2 === "available" || state2 === "partial") {
     primary = { kind: "host", id: "watch", label: t("watch"), style: "primary", host: { type: "title", act: "play", title } };
-  } else if (state3 === null) {
+  } else if (state2 === null) {
     primary = title.mediaType === "movie" ? requestMovieAction(item, t) : chooseSeasonsAction(item, t("chooseSeasons"));
   }
   return {
@@ -15497,7 +15497,7 @@ function heroSlide(item, t) {
     posterUrl: tmdbImage(item.posterPath, "w780"),
     overview: item.overview ?? null,
     primary,
-    stateLabel: state3 === "processing" ? t("stateProcessing") : state3 === "requested" ? t("stateRequested") : null,
+    stateLabel: state2 === "processing" ? t("stateProcessing") : state2 === "requested" ? t("stateRequested") : null,
     more: { ...openTitleSheet(title, name), label: t("moreInfo"), style: "secondary" }
   };
 }
@@ -16101,10 +16101,10 @@ function requestsPage2(params, data, ctx, t) {
   const groups = groupRequests(filtered, (id) => Boolean(data.progress.get(id)?.download));
   const next = nextReleases(data.upcoming, ctx, t);
   const visible2 = params.filter === "all" || params.filter === "server" ? GROUP_ORDER : [params.filter];
-  const sections = params.filter === "server" ? [] : visible2.flatMap((group) => {
-    const list = groups.get(group) ?? [];
+  const sections = params.filter === "server" ? [] : visible2.flatMap((group2) => {
+    const list = groups.get(group2) ?? [];
     if (list.length === 0) return [];
-    const collapsed = group === "archived" && params.filter === "all" && !params.showArchived ? { label: t("showArchived", { count: list.length }) } : null;
+    const collapsed = group2 === "archived" && params.filter === "all" && !params.showArchived ? { label: t("showArchived", { count: list.length }) } : null;
     const rows = collapsed ? [] : list.map((request) => requestRow({
       request,
       progress: data.progress.get(request.id),
@@ -16115,7 +16115,7 @@ function requestsPage2(params, data, ctx, t) {
       showRequester: everyone,
       highlighted: request.id === params.focusId
     }, ctx, t));
-    return [{ group, title: t(SECTION_TITLE[group]), count: list.length, collapsed, rows }];
+    return [{ group: group2, title: t(SECTION_TITLE[group2]), count: list.length, collapsed, rows }];
   });
   const noRequests = data.list.length === 0;
   const discover2 = {
@@ -16688,10 +16688,10 @@ var STATE_TONE = {
   available: "success",
   partial: "warning"
 };
-function stateBadge2(state3, short = false) {
-  if (!state3) return null;
-  const label = short ? state3.shortLabel : state3.label;
-  return { label: state3.percent != null ? `${label} \xB7 ${state3.percent} %` : label, tone: STATE_TONE[state3.state] };
+function stateBadge2(state2, short = false) {
+  if (!state2) return null;
+  const label = short ? state2.shortLabel : state2.label;
+  return { label: state2.percent != null ? `${label} \xB7 ${state2.percent} %` : label, tone: STATE_TONE[state2.state] };
 }
 var STATE_ICON = {
   requested: "clock",
@@ -16701,12 +16701,12 @@ var STATE_ICON = {
   available: "check",
   partial: null
 };
-function stateBand(state3) {
-  return state3 ? {
-    label: state3.shortLabel,
-    tone: STATE_TONE[state3.state],
-    icon: STATE_ICON[state3.state],
-    value: state3.percent != null ? state3.percent / 100 : null
+function stateBand(state2) {
+  return state2 ? {
+    label: state2.shortLabel,
+    tone: STATE_TONE[state2.state],
+    icon: STATE_ICON[state2.state],
+    value: state2.percent != null ? state2.percent / 100 : null
   } : null;
 }
 function progress(p) {
@@ -16814,11 +16814,11 @@ function gridItem(card) {
     actions: card.actions.slice(0, 6).map(cardAction)
   };
 }
-function posterGrid(cards, row2, seeAll = null, total = null) {
+function posterGrid(cards, row3, seeAll = null, total = null) {
   return {
     kind: "grid",
     layout: "poster",
-    row: row2,
+    row: row3,
     total,
     items: cards.map(gridItem),
     empty: null,
@@ -16842,8 +16842,8 @@ var field2 = (over) => ({
   change: null,
   ...over
 });
-function filterSections(sheet2) {
-  return sheet2.sections.map((s) => {
+function filterSections(sheet3) {
+  return sheet3.sections.map((s) => {
     switch (s.kind) {
       case "single":
         return { title: s.title, summary: s.summary, collapsed: s.summary === null, fields: [field2({
@@ -17011,8 +17011,8 @@ function searchNodes(page) {
       actions: []
     }))
   }] });
-  for (const group of [page.movies, page.series]) {
-    if (group) nodes.push({ kind: "section", icon: null, title: group.title, subtitle: null, collapsed: null, actions: [], children: [posterGrid(group.cards, false)] });
+  for (const group2 of [page.movies, page.series]) {
+    if (group2) nodes.push({ kind: "section", icon: null, title: group2.title, subtitle: null, collapsed: null, actions: [], children: [posterGrid(group2.cards, false)] });
   }
   if (page.more) nodes.push({ kind: "actions", style: "buttons", items: [stateAction("more", page.more.label, page.more.params, "secondary")] });
   if (page.empty) nodes.push({ kind: "empty", empty: empty(page.empty) });
@@ -17212,7 +17212,7 @@ function discoverNodes(sections) {
 
 // server/views/schema/hub-doc.ts
 var TAB_ICONS = { discover: "compass", catalog: "layers", requests: "list", calendar: "calendar" };
-function hubDocument(header, shown, state3, body, refreshMs, open = null) {
+function hubDocument(header, shown, state2, body, refreshMs, open = null) {
   const top = [
     // La recherche AVANT les onglets, comme `HubHeader`.
     { kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [{
@@ -17250,7 +17250,7 @@ function hubDocument(header, shown, state3, body, refreshMs, open = null) {
     contract: VIEW_CONTRACT,
     title: header.title,
     subtitle: header.subtitle,
-    state: state3,
+    state: state2,
     refreshMs,
     toolbar: [],
     body: [...top, ...body],
@@ -17548,12 +17548,12 @@ function personPage(detail, credits, filter, titles2, platform, t) {
 }
 
 // server/views/schema/sheets-doc.ts
-var doc = (title, subtitle2, state3, body, refreshMs = null) => ({ contract: VIEW_CONTRACT, open: null, title, subtitle: subtitle2, state: state3, refreshMs, toolbar: [], body });
+var doc = (title, subtitle2, state2, body, refreshMs = null) => ({ contract: VIEW_CONTRACT, open: null, title, subtitle: subtitle2, state: state2, refreshMs, toolbar: [], body });
 var section2 = (title, children, subtitle2 = null) => ({ kind: "section", icon: null, title, subtitle: subtitle2, collapsed: null, actions: [], children });
 function restrictedDocument(title, text3) {
   return doc(title, null, {}, [{ kind: "notice", tone: "neutral", title, text: text3, actions: [] }]);
 }
-function personDocument(p, state3) {
+function personDocument(p, state2) {
   const body = [
     {
       kind: "header",
@@ -17582,7 +17582,7 @@ function personDocument(p, state3) {
     },
     posterGrid(p.filmography.cards, false)
   ]));
-  return doc(p.name, p.department, state3, body);
+  return doc(p.name, p.department, state2, body);
 }
 function seasonsForm(pick, id = "seasons") {
   if (pick.allTaken) return { kind: "notice", tone: "info", title: null, text: pick.allTaken, actions: [] };
@@ -17593,7 +17593,7 @@ function seasonsForm(pick, id = "seasons") {
   };
   return { kind: "form", id, fields: pick.fields.map(field), submit, secondary: [] };
 }
-function seasonsDocument(pick, more, state3) {
+function seasonsDocument(pick, more, state2) {
   const body = [
     { kind: "list", thumb: "square", total: pick.seasons.length, empty: null, more: null, select: null, items: pick.seasons.map((s) => ({
       id: `season-${s.number}`,
@@ -17616,9 +17616,9 @@ function seasonsDocument(pick, more, state3) {
     seasonsForm(pick)
   ];
   if (more) body.push({ kind: "actions", style: "buttons", items: [more] });
-  return doc(pick.title, pick.hint, state3, body);
+  return doc(pick.title, pick.hint, state2, body);
 }
-function titleDocument(h, b, pick, state3) {
+function titleDocument(h, b, pick, state2) {
   const meta = [h.eyebrow, h.rating ? `\u2605 ${h.rating.value} (${h.rating.votes})` : "", h.certification ?? "", h.genres.join(", ")].filter(Boolean);
   const badges = [stateBadge2(h.state), h.channel ? { label: h.channel, tone: "neutral" } : null].filter((x) => x !== null);
   const body = [{
@@ -17719,7 +17719,7 @@ function titleDocument(h, b, pick, state3) {
   if (facts.length > 0) body.push({ kind: "columns", children: facts });
   if (b.collection) body.push(section2(b.collection.title, [posterGrid(b.collection.cards, true)], b.collection.subtitle));
   if (b.similar) body.push(section2(b.similar.title, [posterGrid(b.similar.cards, true)]));
-  return doc(h.name, h.eyebrow, state3, body, 3e4);
+  return doc(h.name, h.eyebrow, state2, body, 3e4);
 }
 
 // server/views/person-route.ts
@@ -17751,13 +17751,13 @@ function numberingMatches(eps, tmdbSeasons) {
 }
 function episodeStatus(eps, season, episode, airDate, sameNumbering = true) {
   const key = sameNumbering ? `S${season}E${episode}` : airDate ? eps?.dates?.[airDate] : void 0;
-  const state3 = key ? eps?.states[key] : void 0;
-  if (!key || !state3) return null;
-  return { state: state3, percent: state3 === "downloading" ? eps?.percents[key] ?? null : null };
+  const state2 = key ? eps?.states[key] : void 0;
+  if (!key || !state2) return null;
+  return { state: state2, percent: state2 === "downloading" ? eps?.percents[key] ?? null : null };
 }
 function seasonStatus(season, episodeCount, lock, eps, sameNumbering = true) {
   const prefix = `S${season}E`;
-  const states = eps?.tracked && sameNumbering ? Object.entries(eps.states).filter(([key]) => key.startsWith(prefix)).map(([key, state3]) => ({ key, state: state3 })) : [];
+  const states = eps?.tracked && sameNumbering ? Object.entries(eps.states).filter(([key]) => key.startsWith(prefix)).map(([key, state2]) => ({ key, state: state2 })) : [];
   if (states.length === 0) return lockStatus(lock);
   if (states.some((s) => s.state === "stalled")) return { state: "stalled", percent: null };
   const moving2 = states.filter((s) => s.state === "downloading");
@@ -18188,9 +18188,9 @@ async function titleView(app, request, ctx) {
     seasonsForm: pick
   };
   if (query.format === "model") return { view: "title", model };
-  const state3 = { title: `${title.mediaType}:${title.tmdbId}` };
-  if (locked.length > 0) state3.locked = locked.join(",");
-  return toWire(titleDocument(model.header, model.body, pick, state3));
+  const state2 = { title: `${title.mediaType}:${title.tmdbId}` };
+  if (locked.length > 0) state2.locked = locked.join(",");
+  return toWire(titleDocument(model.header, model.body, pick, state2));
 }
 
 // server/views/season-episodes.ts
@@ -18781,14 +18781,143 @@ function profileDocument(p, isNew, options, t) {
 }
 
 // server/views/admin/settings-doc.ts
-var save = (id, label) => ({
+var patch2 = (key) => ({
+  id: `set-${key}`,
+  label: key,
+  icon: null,
+  tone: "quiet",
+  confirm: null,
+  disabled: false,
+  do: { kind: "call", method: "PATCH", path: "/views/admin/config", params: {}, body: {}, after: "refresh" }
+});
+var sheet2 = (id, label, path) => ({
   id,
   label,
   icon: null,
   tone: "quiet",
   confirm: null,
   disabled: false,
-  do: { kind: "call", method: "PATCH", path: "/views/admin/config", params: {}, body: {}, after: "refresh" }
+  do: { kind: "view", path, params: {}, as: "sheet" }
+});
+var control = (over) => ({
+  hint: null,
+  placeholder: null,
+  required: false,
+  secretSet: false,
+  options: [],
+  min: null,
+  max: null,
+  step: null,
+  debounceMs: null,
+  change: patch2(over.key),
+  ...over
+});
+var row2 = (id, icon, title, subtitle2, extra = {}) => ({
+  id,
+  title,
+  subtitle: subtitle2 ? fitLine(subtitle2, 200) : null,
+  text: null,
+  image: null,
+  icon,
+  badges: [],
+  meta: [],
+  logos: [],
+  progress: null,
+  subject: null,
+  open: null,
+  primary: null,
+  actions: [],
+  controls: [],
+  detail: [],
+  ...extra
+});
+var group = (title, items, caption2 = null) => ({
+  kind: "section",
+  icon: null,
+  title,
+  subtitle: caption2,
+  collapsed: null,
+  actions: [],
+  look: "settings",
+  children: [{ kind: "list", thumb: "square", total: null, empty: null, more: null, select: null, items }]
+});
+function probe(state2, t) {
+  if (!state2) return { label: t("admArrUnknown"), tone: "neutral" };
+  const ok = state2 === "ok";
+  return { label: t(`admArrShort_${ok ? "ok" : state2 === "missing" ? "missing" : "unreachable"}`), tone: ok ? "success" : state2 === "missing" ? "neutral" : "danger" };
+}
+function hostOf(url) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+function settingsNodes(config, health, specialSeasons, t) {
+  const labels2 = navLabelsOf(config);
+  const configured = Boolean(config.url && config.apiKey);
+  const jellyseerr = !configured ? { label: t("statusNotConfigured"), tone: "neutral" } : health?.ok ? { label: health.version ? t("admVersion", { version: health.version }) : t("statusConnected"), tone: "success" } : { label: t("statusError"), tone: "danger" };
+  const arr = health?.ok ? health.arr : null;
+  const toggle = (key, icon, title, hint) => row2(key, icon, title, hint, { controls: [control({ key, kind: "toggle", label: title, value: config[key] === true })] });
+  return [
+    group(t("admGroupConnection"), [
+      row2(
+        "jellyseerr",
+        "link",
+        "Jellyseerr",
+        configured ? hostOf(String(config.url)) : t("admConnectionNotSet"),
+        { badges: [jellyseerr], open: sheet2("connection", t("admConnectionTitle"), "/views/admin/connection") }
+      ),
+      row2("sonarr", "tv", "Sonarr", t("admSonarrRole"), { badges: [probe(arr?.sonarr, t)] }),
+      row2("radarr", "film", "Radarr", t("admRadarrRole"), { badges: [probe(arr?.radarr, t)] }),
+      row2("jellyfin", "users", t("admJellyfinFromSeerr"), t("admJellyfinRole"), { badges: [probe(health?.ok ? health.jellyfin : null, t)] })
+    ], t("admArrHint")),
+    ...health?.ok && health.jellyfin === "unreachable" ? [{ kind: "notice", tone: "warning", title: null, text: t("admJellyfinBroken"), actions: [] }] : [],
+    group(t("admDisplayTitle"), [
+      toggle("enabled", "eye", t("toggleEnabled"), t("toggleEnabledDesc")),
+      row2(
+        "navLabel",
+        "compass",
+        t("admNavLabel"),
+        t("admNavLabelSummary", { fr: labels2.fr || "Vigie", en: labels2.en || "Vigie" }),
+        { open: sheet2("label", t("admNavLabel"), "/views/admin/label") }
+      )
+    ]),
+    group(t("admRequestsTitle"), [
+      toggle("autoApprove", "check", t("toggleAutoApprove"), t("toggleAutoApproveDesc")),
+      toggle("allowMaskedRequests", "eye-off", t("toggleMaskedRequests"), t("toggleMaskedRequestsDesc")),
+      toggle("deleteWholeSeries", "trash", t("toggleWholeSeries"), t("toggleWholeSeriesDesc")),
+      row2(
+        "specialSeasons",
+        "tv",
+        t("admSpecialSeasons"),
+        t("admSpecialSeasonsDesc"),
+        { badges: [{ label: t(specialSeasons ? "admSpecialSeasonsOn" : "admSpecialSeasonsOff"), tone: specialSeasons ? "success" : "neutral" }] }
+      ),
+      row2("userLimit", "clock", t("admDefaultLimit"), t("admDefaultLimitHint"), {
+        controls: [control({
+          key: "userLimit",
+          kind: "number",
+          label: t("admDefaultLimit"),
+          value: Number(config.userLimit ?? 0),
+          min: 0,
+          max: 999,
+          step: 1
+        })]
+      })
+    ])
+  ];
+}
+
+// server/views/admin/settings-sheets.ts
+var save = (t) => ({
+  id: "save",
+  label: t("save"),
+  icon: null,
+  tone: "primary",
+  confirm: null,
+  disabled: false,
+  do: { kind: "call", method: "PATCH", path: "/views/admin/config", params: {}, body: {}, after: "close" }
 });
 var field3 = (over) => ({
   hint: null,
@@ -18802,63 +18931,46 @@ var field3 = (over) => ({
   debounceMs: null,
   change: null,
   ...over,
-  // Une aide de champ tient en 200 caractères (contrat) : coupée à la dernière phrase entière.
   ...over.hint ? { hint: fitLine(over.hint, 200) } : {}
 });
-var state2 = (s, t) => ({
-  label: s ? t(`admArrShort_${s === "ok" ? "ok" : s === "missing" ? "missing" : "unreachable"}`) : t("admArrUnknown"),
-  tone: s === "ok" ? "success" : s ? "danger" : "neutral"
-});
-function settingsNodes(config, health, specialSeasons, t) {
-  const labels2 = navLabelsOf(config);
-  const toggle = (key, label, hint) => field3({ key, kind: "toggle", label, hint, value: config[key] === true });
+var sheetDoc = (title, body) => ({ contract: VIEW_CONTRACT, open: null, title, subtitle: null, state: {}, refreshMs: null, toolbar: [], body });
+function connectionDocument(config, t) {
   const configured = Boolean(config.url && config.apiKey);
-  const nodes = [
-    { kind: "section", icon: null, title: t("admGroupConnection"), subtitle: t("admArrHint"), collapsed: null, actions: [], children: [
-      { kind: "facts", rows: [
-        {
-          label: "Jellyseerr",
-          value: !configured ? t("admConnectionNotSet") : health?.ok ? t("admVersion", { version: health.version ?? "" }) : t("statusError"),
-          tone: !configured ? "neutral" : health?.ok ? "success" : "danger"
-        },
-        { label: `Sonarr \xB7 ${t("admSonarrRole")}`.slice(0, 60), value: state2(health?.arr?.sonarr, t).label, tone: state2(health?.arr?.sonarr, t).tone },
-        { label: `Radarr \xB7 ${t("admRadarrRole")}`.slice(0, 60), value: state2(health?.arr?.radarr, t).label, tone: state2(health?.arr?.radarr, t).tone },
-        { label: t("admJellyfinFromSeerr").slice(0, 60), value: state2(health?.jellyfin ?? void 0, t).label, tone: state2(health?.jellyfin ?? void 0, t).tone }
-      ] },
-      ...health?.jellyfin === "unreachable" ? [{ kind: "notice", tone: "warning", title: null, text: t("admJellyfinBroken"), actions: [] }] : [],
-      { kind: "form", id: "connection", secondary: [
-        {
-          id: "test",
-          label: t("testButton"),
-          icon: null,
-          tone: "secondary",
-          confirm: null,
-          disabled: !configured,
-          do: { kind: "call", method: "POST", path: "/views/admin/test", params: {}, body: {}, after: "none" }
-        }
-      ], fields: [
-        field3({ key: "url", kind: "url", label: t("urlLabel"), placeholder: t("urlPlaceholder"), required: true, value: String(config.url ?? "") }),
-        field3({ key: "apiKey", kind: "secret", label: t("apiKeyLabel"), required: !config.apiKey, value: null, secretSet: Boolean(config.apiKey) })
-      ], submit: { ...save("connection", t("save")), tone: "primary" } }
+  return sheetDoc(t("admConnectionTitle"), [
+    { kind: "text", text: t("admConnectionDesc"), tone: "neutral", style: "body", clamp: null },
+    { kind: "form", id: "connection", fields: [
+      field3({ key: "url", kind: "url", label: t("urlLabel"), placeholder: t("urlPlaceholder"), required: true, value: String(config.url ?? "") }),
+      field3({
+        key: "apiKey",
+        kind: "secret",
+        label: t("apiKeyLabel"),
+        placeholder: t("apiKeyPlaceholder"),
+        required: !config.apiKey,
+        value: null,
+        secretSet: Boolean(config.apiKey)
+      })
+    ], submit: save(t), secondary: [
+      {
+        id: "test",
+        label: t("testButton"),
+        icon: null,
+        tone: "secondary",
+        confirm: null,
+        disabled: !configured,
+        do: { kind: "call", method: "POST", path: "/views/admin/test", params: {}, body: {}, after: "none" }
+      }
     ] },
-    { kind: "section", icon: null, title: t("admDisplayTitle"), subtitle: null, collapsed: null, actions: [], children: [
-      { kind: "form", id: "display", secondary: [], submit: { ...save("labels", t("save")), tone: "secondary" }, fields: [
-        toggle("enabled", t("toggleEnabled"), t("toggleEnabledDesc")),
-        field3({ key: "navLabelFr", kind: "text", label: `${t("admNavLabel")} (FR)`, value: labels2.fr ?? "" }),
-        field3({ key: "navLabelEn", kind: "text", label: `${t("admNavLabel")} (EN)`, value: labels2.en ?? "" })
-      ] }
-    ] },
-    { kind: "section", icon: null, title: t("admRequestsTitle"), subtitle: null, collapsed: null, actions: [], children: [
-      { kind: "form", id: "requests", secondary: [], submit: { ...save("requests", t("save")), tone: "secondary" }, fields: [
-        toggle("autoApprove", t("toggleAutoApprove"), t("toggleAutoApproveDesc")),
-        toggle("allowMaskedRequests", t("toggleMaskedRequests"), t("toggleMaskedRequestsDesc")),
-        toggle("deleteWholeSeries", t("toggleWholeSeries"), t("toggleWholeSeriesDesc")),
-        field3({ key: "userLimit", kind: "number", label: t("admDefaultLimit"), hint: t("admDefaultLimitHint"), value: Number(config.userLimit ?? 0), min: 0, max: 999, step: 1 })
-      ] },
-      { kind: "facts", rows: [{ label: t("admSpecialSeasons"), value: t(specialSeasons ? "statusConnected" : "admArrShort_missing"), tone: "neutral" }] }
+    { kind: "text", text: t("admArrHint"), tone: "neutral", style: "caption", clamp: null }
+  ]);
+}
+function labelDocument(config, t) {
+  const labels2 = navLabelsOf(config);
+  return sheetDoc(t("admNavLabel"), [
+    { kind: "form", id: "label", secondary: [], submit: save(t), fields: [
+      field3({ key: "navLabelFr", kind: "text", label: `${t("admNavLabel")} (FR)`, placeholder: "Vigie", value: labels2.fr ?? "" }),
+      field3({ key: "navLabelEn", kind: "text", label: `${t("admNavLabel")} (EN)`, placeholder: "Vigie", value: labels2.en ?? "" })
     ] }
-  ];
-  return nodes;
+  ]);
 }
 
 // server/views/admin/users-doc.ts
@@ -19098,10 +19210,11 @@ async function adminView(app, request, ctx, config) {
         logos: [],
         subject: null,
         open: null,
-        actions: []
+        actions: [],
+        icon: "compass"
       },
       { kind: "tabs", sticky: false, param: "tab", style: "segmented", selected: tab2, tabs: [
-        { value: "settings", label: t("admTabSettings"), badge: null, icon: "settings" },
+        { value: "settings", label: t("admTabSettings"), badge: null, icon: "sliders" },
         { value: "users", label: t("admTabUsers"), badge: null, icon: "users" },
         { value: "profiles", label: t("admTabProfiles"), badge: null, icon: "layers" }
       ] },
@@ -19136,6 +19249,10 @@ async function adminProfileView(app, request, ctx, config) {
   const options = await selfFetch(app, request).get("/profiles/options");
   return toWire(profileDocument(found ?? emptyProfile(), !found, options, translator(ctx.lang)));
 }
+function adminSettingsSheet(which, ctx, config) {
+  const t = translator(ctx.lang);
+  return toWire(which === "connection" ? connectionDocument(config.read(), t) : labelDocument(config.read(), t));
+}
 
 // server/views/routes-views.ts
 function registerViewRoutes(app, db, options) {
@@ -19147,6 +19264,8 @@ function registerViewRoutes(app, db, options) {
     app.get("/views/admin", guard, async (request) => adminView(app, request, await viewContextOf(request, langOf), options.config));
     app.get("/views/admin/user", guard, async (request) => adminUserView(app, request, await viewContextOf(request, langOf)));
     app.get("/views/admin/profile", guard, async (request) => adminProfileView(app, request, await viewContextOf(request, langOf), options.config));
+    app.get("/views/admin/connection", guard, async (request) => adminSettingsSheet("connection", await viewContextOf(request, langOf), options.config));
+    app.get("/views/admin/label", guard, async (request) => adminSettingsSheet("label", await viewContextOf(request, langOf), options.config));
   }
   app.get("/views/hub", async (request) => hubView(app, request, await viewContextOf(request, langOf)));
   app.get("/views/hub/more", async (request) => hubMore(app, request, await viewContextOf(request, langOf)));
