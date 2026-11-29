@@ -1,3 +1,4 @@
+import type { ViewNode } from "../contract/viewContractNodes";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { SeerrMovieDetail, SeerrTvDetail } from "../../../src/api/types";
@@ -28,7 +29,10 @@ test("la fiche d'une série : servie puis relue = construite", () => {
   const body = titleBody({ detail: tv, mediaType: "tv", verdict: null, episodes: null, locks: new Map([[1, 5]]), collection: [], similar: [] }, emptyTitleContext(), ctx, t);
   const d = titleDocument(header, body, pick, { title: "tv:1399" });
   assert.deepEqual(readBack(d), plainSpaces(d));
-  const form = d.body.flatMap((n) => n.kind === "section" ? n.children : [n]).find((n) => n.kind === "form");
+  // Le formulaire des saisons vit dans la colonne principale (`columns` › section › section des saisons).
+  const flat = (nodes: ViewNode[]): ViewNode[] => nodes.flatMap((n) =>
+    n.kind === "section" || n.kind === "columns" ? [n, ...flat(n.children)] : [n]);
+  const form = flat(d.body).find((n) => n.kind === "form");
   assert.ok(form?.kind === "form" && form.submit.do.kind === "call" && form.submit.do.path === "/views/act/requests");
   // Toutes les saisons sont là ; une seule est libre (les prises sont verrouillées, leur état en aide).
   assert.ok(form?.kind === "form" && form.fields.some((f) => f.key === "seasons" && f.options.filter((o) => !o.disabled).length === 1));

@@ -74,7 +74,8 @@ export function readNode(value: unknown, context: ViewReadContext, depth: number
       };
     case "columns": {
       const nodes = children(v.children).slice(0, 4);
-      return nodes.length > 0 ? { kind: "columns", children: nodes } : null;
+      // `aside` : absent du fil tant qu'il n'est pas posé (une app d'avant montre des colonnes égales).
+      return nodes.length > 0 ? { kind: "columns", children: nodes, ...(v.aside === true && nodes.length > 1 ? { aside: true } : {}) } : null;
     }
     case "header": {
       const title = readLine(v.title, 120);

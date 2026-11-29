@@ -70,11 +70,16 @@ export function titleDocument(h: TitleHeaderModel, b: TitleBodyModel, pick: Seas
     if (h.request.hint) body.push({ kind: "text", text: h.request.hint, style: "caption", tone: "neutral", clamp: null });
   }
   if (h.closedNote) body.push({ kind: "notice", tone: "neutral", title: null, text: h.closedNote, actions: [] });
-  if (b.synopsis) body.push(...(b.synopsis.tagline ? [{ kind: "text" as const, text: b.synopsis.tagline, style: "caption" as const, tone: "neutral" as const, clamp: null }] : []),
-    { kind: "text", text: b.synopsis.text, style: "body", tone: "neutral", clamp: 4 });
-  if (b.nextEpisode) body.push({ kind: "notice", tone: "info", title: b.nextEpisode.title,
+  // `TitleSheet` : DEUX colonnes — à gauche le synopsis, le prochain épisode, les saisons, la distribution ; à droite,
+  // en panneaux, les sorties et la fiche (`columns.aside`) ; puis la saga et les similaires sur toute la largeur.
+  const main: ViewNode[] = [];
+  if (b.synopsis) main.push(section(b.synopsis.title, [
+    ...(b.synopsis.tagline ? [{ kind: "text" as const, text: b.synopsis.tagline, style: "caption" as const, tone: "neutral" as const, clamp: null }] : []),
+    { kind: "text", text: b.synopsis.text, style: "body", tone: "neutral", clamp: 4 },
+  ]));
+  if (b.nextEpisode) main.push({ kind: "notice", tone: "info", title: b.nextEpisode.title,
     text: `${b.nextEpisode.code} · ${b.nextEpisode.name} — ${b.nextEpisode.when}`, actions: [action(b.nextEpisode.open)] });
-  if (b.seasons) body.push(section(b.seasons.title, [
+  if (b.seasons) main.push(section(b.seasons.title, [
     { kind: "list", thumb: "square", total: b.seasons.items.length, empty: null, more: null, select: null, items: b.seasons.items.map((s) => ({
       id: `season-${s.number}`, title: s.name, subtitle: s.detail, text: null, image: null, icon: null,
       badges: [stateBadge(s.state)].filter((x): x is NonNullable<typeof x> => x !== null), meta: [], logos: [], progress: null,
@@ -84,14 +89,19 @@ export function titleDocument(h: TitleHeaderModel, b: TitleBodyModel, pick: Seas
         do: { kind: "view" as const, path: "/views/season", params: { title: titleKey(h.title), season: String(s.number) }, as: "sheet" as const } } })) },
     ...(pick && !pick.allTaken ? [seasonsForm(pick)] : []),
   ], b.seasons.hint));
-  if (b.cast) body.push(section(b.cast.title, [{ kind: "grid", layout: "round", row: true, total: null, empty: null, more: null, select: null, seeAll: null,
+  if (b.cast) main.push(section(b.cast.title, [{ kind: "grid", layout: "round", row: true, total: null, empty: null, more: null, select: null, seeAll: null,
     items: b.cast.people.map((p, i) => ({ id: `cast-${i}`, title: p.name, subtitle: p.role, image: image(p.imageUrl, p.name), badges: [], band: null,
       lines: [], logos: [], progress: null, rating: null, subject: null, open: action(p.open), primary: null, actions: [] })) }]));
-  const facts: ViewNode[] = [];
-  if (b.releases) facts.push(section(b.releases.title, [{ kind: "facts", rows: [...b.releases.lines, ...(b.releases.outlook ? [b.releases.outlook] : [])]
-    .map((line, i) => ({ label: i === 0 ? b.releases!.title : "·", value: line, tone: "neutral" as const })) }]));
-  if (b.facts) facts.push(section(b.facts.title, [{ kind: "facts", rows: b.facts.rows.map((r) => ({ ...r, tone: "neutral" as const })) }]));
-  if (facts.length > 0) body.push({ kind: "columns", children: facts });
+  const side: ViewNode[] = [];
+  // « Sorties » : chaque canal sur sa ligne, puis la perspective en plus petit (`ReleasePanel`).
+  if (b.releases) side.push(section(b.releases.title, [
+    ...b.releases.lines.map((line) => ({ kind: "text" as const, text: line, style: "body" as const, tone: "neutral" as const, clamp: null })),
+    ...(b.releases.outlook ? [{ kind: "text" as const, text: b.releases.outlook, style: "caption" as const, tone: "neutral" as const, clamp: null }] : []),
+  ]));
+  if (b.facts) side.push(section(b.facts.title, [{ kind: "facts", rows: b.facts.rows.map((r) => ({ ...r, tone: "neutral" as const })) }]));
+  const column = (children: ViewNode[]): ViewNode => ({ kind: "section", icon: null, title: null, subtitle: null, collapsed: null, actions: [], children });
+  if (main.length > 0 && side.length > 0) body.push({ kind: "columns", aside: true, children: [column(main), column(side)] });
+  else body.push(...main, ...side);
   if (b.collection) body.push(section(b.collection.title, [posterGrid(b.collection.cards, true)], b.collection.subtitle));
   if (b.similar) body.push(section(b.similar.title, [posterGrid(b.similar.cards, true)]));
   return doc(h.name, h.eyebrow, state, body, 30_000);

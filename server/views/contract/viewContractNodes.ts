@@ -197,7 +197,8 @@ export type ViewNode =
   /** `icon` : l'icône devant le titre de la section, sinon rien. */
   /** `look` : `settings`, les LIGNES GROUPÉES des Réglages (ses listes en un panneau à séparateurs, tuile d'icône, état à droite, chevron ; la phrase sous le groupe), sinon le rendu d'avant. */
   | { kind: "section"; title: string | null; subtitle: string | null; collapsed: boolean | null; actions: ViewAction[]; children: ViewNode[]; icon: ViewIcon | null; look?: ViewSectionLook | null }
-  | { kind: "columns"; children: ViewNode[] }
+  /** `aside` : la DERNIÈRE colonne est une colonne de côté (plus étroite, ses sections en panneaux — la fiche d'un titre). */
+  | { kind: "columns"; children: ViewNode[]; aside?: boolean }
   /** `icon` : la tuile d'un en-tête d'ADMINISTRATION (sans image ni fond), qui se dessine alors en carte. */
   | { kind: "header"; eyebrow?: string | null; title: string; subtitle: string | null; image: ViewImage | null; backdrop: ViewImage | null; meta: string[]; text: string | null; badges: ViewBadge[]; logos: ViewLogo[]; subject: ViewTitleKey | null; open: ViewAction | null; actions: ViewAction[]; icon?: ViewIcon | null }
   /** `sticky` : la barre reste accrochée en haut de la page au défilement (faux par défaut). */
