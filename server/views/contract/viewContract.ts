@@ -29,6 +29,10 @@
  * `apps/backend/src/plugins/views/` (sans les tests), tenu par
  * `viewsMirror.test.ts`. On le modifie ICI, puis on recopie. Une extension le
  * recopie de même pour éprouver ses vues dans ses tests.
+ *
+ * Les champs ajoutés APRÈS la première version (vague 4G : `badge.icon`, `action.pressed`, `backdrop` d'une case,
+ * `eyebrow` d'un en-tête, `align`, `width`) sont FACULTATIFS dans ces types : une extension qui construit ses
+ * documents avec eux n'a rien à ajouter ; la lecture les pose toujours (`null`, `start`).
  */
 
 /** La version du contrat que lit ce code. */
@@ -49,7 +53,8 @@ export const VIEW_RESERVED_PARAMS = ["lang", "client", "tz", "screen", "contract
 /** L'en-tête de toute requête d'une vue : le serveur refuse qu'elle sorte de `/api/plugins/<id>/`. */
 export const VIEW_REQUEST_HEADER = "x-tentacle-view";
 
-export type ViewTone = "neutral" | "info" | "success" | "warning" | "danger";
+/** `brand` : la couleur de la marque (un état « demandé », comme le violet de la référence) — une app d'avant le lit `neutral`. */
+export type ViewTone = "neutral" | "info" | "success" | "warning" | "danger" | "brand";
 /** Les tons d'un bouton. `primary` : le dégradé de la marque, une action par écran. */
 export type ViewActionTone = "primary" | "secondary" | "danger" | "quiet";
 /** Les icônes que l'app sait dessiner (liste fermée : une icône inconnue n'est pas dessinée). */
@@ -59,6 +64,8 @@ export const VIEW_ICONS = [
   "refresh", "search", "server", "settings", "star", "trash", "tv", "user", "users", "x",
   // Ajouts additifs (24/11) : les onglets d'un hub (découvrir, catalogue), le titre d'une section (demandes).
   "compass", "layers", "inbox",
+  // Ajout additif (vague 4G) : l'étincelle des animés (`SparkIcon` de l'extension de demandes).
+  "sparkle",
   // Ajouts additifs (29/11) : l'administration des extensions (réglettes, grille, prise).
   "sliders", "grid", "plug",
 ] as const;
@@ -77,6 +84,8 @@ export interface ViewImage {
 export interface ViewBadge {
   label: string;
   tone: ViewTone;
+  /** L'icône devant le libellé (« ⏱ Demandé »), de la liste fermée. */
+  icon?: ViewIcon | null;
 }
 
 /** Un logo (une plateforme…) : son image, sinon ses initiales tirées de `label`. */
@@ -161,6 +170,11 @@ export interface ViewAction {
   tone: ViewActionTone;
   confirm: ViewConfirm | null;
   disabled: boolean;
+  /**
+   * L'état d'une BASCULE (« Ma liste », « J'aime ») : vrai = allumée (signet plein, cœur plein),
+   * faux = éteinte, `null` = l'extension ne le dit pas (dessinée éteinte).
+   */
+  pressed?: boolean | null;
   do: ViewDo;
 }
 

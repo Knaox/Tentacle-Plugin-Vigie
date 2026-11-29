@@ -10,7 +10,7 @@ import {
   VIEW_CONTRACT, VIEW_RESERVED_PARAMS, type PluginViewsMeta, type ViewActionResult, type ViewOpen,
   type ViewPresentation, type ViewTone,
 } from "./viewContract";
-import type { ViewDocument, ViewGridItem, ViewListItem, ViewMorePage } from "./viewContractNodes";
+import type { ViewDocument, ViewGridItem, ViewListItem, ViewMorePage, ViewWidth } from "./viewContractNodes";
 import { AFTERS, PRESENTATIONS, readActions } from "./viewActions";
 import { readGridItem, readItems, readListItem, readMore } from "./viewItems";
 import { readImage, type ViewReadContext } from "./viewMedia";
@@ -55,6 +55,8 @@ function readOpen(value: unknown, fallback: ViewPresentation): ViewOpen | null {
   return { path, params: readStringMap(value.params), as: readEnum(value.as, PRESENTATIONS) ?? fallback };
 }
 
+const WIDTHS: readonly ViewWidth[] = ["narrow", "medium", "wide"];
+
 export function readViewDocument(raw: unknown, source: ViewSource): ViewDocument | null {
   if (!isRecord(raw) || raw.contract !== VIEW_CONTRACT) return null;
   const title = readLine(raw.title, 80);
@@ -70,6 +72,7 @@ export function readViewDocument(raw: unknown, source: ViewSource): ViewDocument
     refreshMs: readRefresh(raw.refreshMs),
     toolbar: readActions(raw.toolbar, 4, context),
     body,
+    width: readEnum(raw.width, WIDTHS),
     // À l'arrivée de la page : une feuille par-dessus elle, sauf si la vue dit « page ».
     open: readOpen(raw.open, "sheet"),
   };
@@ -89,7 +92,7 @@ export function readMorePage(
     : { items: readItems(raw.items, context, 200, (item) => readGridItem(item, context)), more };
 }
 
-const TONES: readonly ViewTone[] = ["neutral", "info", "success", "warning", "danger"];
+const TONES: readonly ViewTone[] = ["neutral", "info", "success", "warning", "danger", "brand"];
 
 /**
  * La réponse d'un `call`. Un corps qui n'est pas un objet vaut `{ ok }` selon

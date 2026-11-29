@@ -49,6 +49,18 @@ export type ViewThumb = "square" | "poster" | "round";
 /** L'habit d'un bloc de gestes : des boutons, ou des TUILES pleine largeur (les entrées d'un hub). */
 export type ViewActionsStyle = "buttons" | "tiles";
 
+/**
+ * Le style d'une barre d'onglets : `tabs` (soulignés), `segmented` (un contrôle segmenté),
+ * `pills` (des PASTILLES séparées — les états d'une liste, chacun avec son compte).
+ */
+export type ViewTabsStyle = "tabs" | "segmented" | "pills";
+
+/** La place d'un outil dans sa rangée : au début (défaut) ou poussé au BOUT (à droite). */
+export type ViewAlign = "start" | "end";
+
+/** La largeur d'une vue : en feuille, 448 / 768 / 1 024 ; en page, une colonne centrée (étroite, moyenne) ou toute la largeur. */
+export type ViewWidth = "narrow" | "medium" | "wide";
+
 /** Le bandeau d'état d'une affiche : un mot, son ton, et l'avancement s'il y en a un. */
 export interface ViewBand {
   label: string;
@@ -67,6 +79,8 @@ export interface ViewGridItem {
   title: string;
   subtitle: string | null;
   image: ViewImage | null;
+  /** L'image de FOND du titre (16:9) : la mini-carte de son aperçu s'y pose ; sinon l'affiche. */
+  backdrop?: ViewImage | null;
   badges: ViewBadge[];
   band: ViewBand | null;
   /** Des lignes sous la légende (« Au cinéma », « Il manque 2 saisons »). */
@@ -183,18 +197,19 @@ export type ViewNode =
   /** `icon` : l'icône devant le titre de la section, sinon rien. */
   /** `look` : `settings`, les LIGNES GROUPÉES des Réglages (ses listes en un panneau à séparateurs, tuile d'icône, état à droite, chevron ; la phrase sous le groupe), `card` une carte bordée (titre, phrase, enfants), sinon le rendu d'avant. */
   | { kind: "section"; title: string | null; subtitle: string | null; collapsed: boolean | null; actions: ViewAction[]; children: ViewNode[]; icon: ViewIcon | null; look?: ViewSectionLook | null }
-  | { kind: "columns"; children: ViewNode[] }
+  /** `aside` : la DERNIÈRE colonne est une colonne de côté (plus étroite, ses sections en panneaux — la fiche d'un titre). */
+  | { kind: "columns"; children: ViewNode[]; aside?: boolean }
   /** `icon` : la tuile d'un en-tête d'ADMINISTRATION (sans image ni fond), qui se dessine alors en carte. */
-  | { kind: "header"; title: string; subtitle: string | null; image: ViewImage | null; backdrop: ViewImage | null; meta: string[]; text: string | null; badges: ViewBadge[]; logos: ViewLogo[]; subject: ViewTitleKey | null; open: ViewAction | null; actions: ViewAction[]; icon?: ViewIcon | null }
+  | { kind: "header"; eyebrow?: string | null; title: string; subtitle: string | null; image: ViewImage | null; backdrop: ViewImage | null; meta: string[]; text: string | null; badges: ViewBadge[]; logos: ViewLogo[]; subject: ViewTitleKey | null; open: ViewAction | null; actions: ViewAction[]; icon?: ViewIcon | null }
   /** `sticky` : la barre reste accrochée en haut de la page au défilement (faux par défaut). */
-  | { kind: "tabs"; param: string; style: "tabs" | "segmented"; selected: string | null; tabs: ViewTab[]; sticky: boolean }
+  | { kind: "tabs"; param: string; style: ViewTabsStyle; selected: string | null; tabs: ViewTab[]; sticky: boolean; align?: ViewAlign }
   | { kind: "list"; total: number | null; items: ViewListItem[]; empty: ViewEmpty | null; more: ViewMore | null; select: ViewSelect | null; thumb: ViewThumb }
   | { kind: "grid"; layout: ViewGridLayout; row: boolean; total: number | null; items: ViewGridItem[]; empty: ViewEmpty | null; more: ViewMore | null; select: ViewSelect | null; seeAll: ViewAction | null }
   | { kind: "carousel"; slides: ViewSlide[] }
   | { kind: "calendar"; mode: ViewCalendarMode; param: string; value: string; title: string; prev: string | null; next: string | null; today: string | null; events: ViewCalendarEvent[] }
   | { kind: "rating"; label: string | null; value: number | null; min: number; max: number; step: number; submit: ViewAction; clear: ViewAction | null }
   | { kind: "form"; id: string; fields: ViewField[]; submit: ViewAction; secondary: ViewAction[] }
-  | { kind: "filters"; sections: ViewFilterSection[]; resultCount: number | null; live: boolean }
+  | { kind: "filters"; sections: ViewFilterSection[]; resultCount: number | null; live: boolean; align?: ViewAlign }
   | { kind: "table"; columns: ViewColumn[]; rows: ViewRow[]; empty: ViewEmpty | null }
   | { kind: "notice"; tone: ViewTone; title: string | null; text: string; actions: ViewAction[] }
   | { kind: "stats"; items: ViewStat[] }
@@ -220,6 +235,8 @@ export interface ViewDocument {
   refreshMs: number | null;
   toolbar: ViewAction[];
   body: ViewNode[];
+  /** La largeur voulue (`null` : celle de l'app — une feuille de 1 024, une page pleine). */
+  width?: ViewWidth | null;
   /**
    * Une vue à ouvrir À L'ARRIVÉE de la page, une fois (un lien profond : la fiche
    * d'un titre par-dessus le hub) — en feuille par défaut. Jamais rejouée par une

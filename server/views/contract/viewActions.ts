@@ -135,6 +135,7 @@ export function readAction(value: unknown, context: ViewReadContext): ViewAction
     tone: readActionTone(value.tone),
     confirm,
     disabled: value.disabled === true,
+    pressed: typeof value.pressed === "boolean" ? value.pressed : null,
     do: action,
   };
 }

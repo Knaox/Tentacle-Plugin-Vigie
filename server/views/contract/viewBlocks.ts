@@ -11,7 +11,7 @@ import { FILTER_KINDS, LINE_KINDS, readField, readFieldsAll } from "./viewFields
 import { readCalendarEvent, readEmpty, readItems, readSlide, readTotal } from "./viewItems";
 import type { ViewReadContext } from "./viewMedia";
 import {
-  isRecord, readBadge, readEnum, readId, readKey, readLine, readList, readParagraphs, readTone,
+  isRecord, readAlign, readBadge, readEnum, readId, readKey, readLine, readList, readParagraphs, readTone,
 } from "./viewText";
 
 type Json = Record<string, unknown>;
@@ -61,7 +61,7 @@ export function readFilters(v: Json, context: ViewReadContext): ViewNode | null 
     return { title: readLine(raw.title, 60), summary: readLine(raw.summary, 80), collapsed: raw.collapsed === true, fields };
   });
   if (sections.length === 0) return null;
-  return { kind: "filters", sections, resultCount: readTotal(v.resultCount), live: v.live !== false };
+  return { kind: "filters", sections, resultCount: readTotal(v.resultCount), live: v.live !== false, align: readAlign(v.align) };
 }
 
 function readColumn(value: unknown): ViewColumn | null {
