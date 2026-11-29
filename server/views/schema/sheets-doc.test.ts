@@ -30,7 +30,8 @@ test("la fiche d'une série : servie puis relue = construite", () => {
   assert.deepEqual(readBack(d), plainSpaces(d));
   const form = d.body.flatMap((n) => n.kind === "section" ? n.children : [n]).find((n) => n.kind === "form");
   assert.ok(form?.kind === "form" && form.submit.do.kind === "call" && form.submit.do.path === "/views/act/requests");
-  assert.ok(form?.kind === "form" && form.fields.some((f) => f.key === "seasons" && f.options.length === 1));
+  // Toutes les saisons sont là ; une seule est libre (les prises sont verrouillées, leur état en aide).
+  assert.ok(form?.kind === "form" && form.fields.some((f) => f.key === "seasons" && f.options.filter((o) => !o.disabled).length === 1));
 });
 
 test("un film libre : son formulaire de demande", () => {
