@@ -97,7 +97,9 @@ async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubT
         }),
       ]);
       if (!found) return none(null);
-      const model = searchPage(found, query.masked === "hide", titles, ctx.platform, t);
+      const shown = [...(found.top?.kind === "media" ? [found.top.item] : []), ...found.movies, ...found.series];
+      const lit = await withChannels(fetch, titles, shown, ctx, t);
+      const model = searchPage(found, query.masked === "hide", lit, ctx.platform, t);
       return { model, nodes: searchNodes(model), refreshMs: null };
     }
   }

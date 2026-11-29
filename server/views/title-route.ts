@@ -22,6 +22,7 @@ import { text, titleParam } from "./params";
 import { loadDetail } from "./seasons-route";
 import { selfFetch } from "./sources/self-fetch";
 import { loadTitleContext } from "./sources/title-context";
+import { withChannels } from "./sources/channels";
 import { translator } from "./text";
 import { restrictedDocument, titleDocument } from "./schema/sheets-doc";
 import { toWire } from "./schema/wire";
@@ -60,6 +61,10 @@ export async function titleView(app: FastifyInstance, request: FastifyRequest, c
     isAnimeTitle(detail, { originCountry: (detail as { originCountry?: string[] }).originCountry }), ctx.platform, t, locked,
     text(query.profile, 80) || null) : null;
   const verdict = verdicts?.results?.find((v) => v.tmdbId === title.tmdbId && v.mediaType === title.mediaType) ?? null;
+  const parts = (collection?.parts ?? []).map((p) => ({ ...p, mediaType: "movie" as const }));
+  const alike = (similar?.results ?? []).map((s) => ({ ...s, mediaType: s.mediaType ?? title.mediaType }));
+  // La sortie de la saga et des similaires (« En streaming · 2003 »), en un appel.
+  const lit = await withChannels(fetch, titles, [...parts, ...alike], ctx, t);
   const model = {
       header: titleHeader({
         title, detail, status, verdict, profiles: profiles?.profiles ?? [], maskedAllowed: titles.maskedAllowed,
@@ -70,9 +75,9 @@ export async function titleView(app: FastifyInstance, request: FastifyRequest, c
       body: titleBody({
         detail, mediaType: title.mediaType, verdict, episodes,
         locks: seasonLocks(detail.mediaInfo, [...local, ...locked]),
-        collection: (collection?.parts ?? []).map((p) => ({ ...p, mediaType: "movie" as const })),
-        similar: (similar?.results ?? []).map((s) => ({ ...s, mediaType: s.mediaType ?? title.mediaType })),
-      }, titles, ctx, t),
+        collection: parts,
+        similar: alike,
+      }, lit, ctx, t),
       seasonsForm: pick,
   };
   if (query.format === "model") return { view: "title", model };
