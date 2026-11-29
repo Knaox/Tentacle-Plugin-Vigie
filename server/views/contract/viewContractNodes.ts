@@ -172,15 +172,20 @@ export interface ViewRow {
   actions: ViewAction[];
 }
 
+/** L'habit d'une section (additif, 29/11). */
+export type ViewSectionLook = "settings";
+
 export type ViewTextStyle = "body" | "caption" | "title" | "heading";
 
 /** Les nœuds d'une vue — liste FERMÉE (`kind`). */
 export type ViewNode =
   | { kind: "text"; text: string; style: ViewTextStyle; tone: ViewTone; clamp: number | null }
   /** `icon` : l'icône devant le titre de la section, sinon rien. */
-  | { kind: "section"; title: string | null; subtitle: string | null; collapsed: boolean | null; actions: ViewAction[]; children: ViewNode[]; icon: ViewIcon | null }
+  /** `look` : `settings`, les LIGNES GROUPÉES des Réglages (ses listes en un panneau à séparateurs, tuile d'icône, état à droite, chevron ; la phrase sous le groupe), sinon le rendu d'avant. */
+  | { kind: "section"; title: string | null; subtitle: string | null; collapsed: boolean | null; actions: ViewAction[]; children: ViewNode[]; icon: ViewIcon | null; look?: ViewSectionLook | null }
   | { kind: "columns"; children: ViewNode[] }
-  | { kind: "header"; title: string; subtitle: string | null; image: ViewImage | null; backdrop: ViewImage | null; meta: string[]; text: string | null; badges: ViewBadge[]; logos: ViewLogo[]; subject: ViewTitleKey | null; open: ViewAction | null; actions: ViewAction[] }
+  /** `icon` : la tuile d'un en-tête d'ADMINISTRATION (sans image ni fond), qui se dessine alors en carte. */
+  | { kind: "header"; title: string; subtitle: string | null; image: ViewImage | null; backdrop: ViewImage | null; meta: string[]; text: string | null; badges: ViewBadge[]; logos: ViewLogo[]; subject: ViewTitleKey | null; open: ViewAction | null; actions: ViewAction[]; icon?: ViewIcon | null }
   /** `sticky` : la barre reste accrochée en haut de la page au défilement (faux par défaut). */
   | { kind: "tabs"; param: string; style: "tabs" | "segmented"; selected: string | null; tabs: ViewTab[]; sticky: boolean }
   | { kind: "list"; total: number | null; items: ViewListItem[]; empty: ViewEmpty | null; more: ViewMore | null; select: ViewSelect | null; thumb: ViewThumb }
