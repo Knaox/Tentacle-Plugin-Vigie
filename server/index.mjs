@@ -16192,7 +16192,7 @@ function searchPage(raw, hideMasked, titles2, platform, t) {
     item,
     status: titles2.statusOf(item),
     marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
-    caption: null,
+    caption: channelCaption(titles2, item),
     maskedAllowed: titles2.maskedAllowed,
     quickRequest: quick
   }, platform, t);
@@ -17567,7 +17567,9 @@ async function tabModel(app, request, tab2, query, ctx) {
         })
       ]);
       if (!found) return none(null);
-      const model = searchPage(found, query.masked === "hide", titles2, ctx.platform, t);
+      const shown = [...found.top?.kind === "media" ? [found.top.item] : [], ...found.movies, ...found.series];
+      const lit = await withChannels(fetch2, titles2, shown, ctx, t);
+      const model = searchPage(found, query.masked === "hide", lit, ctx.platform, t);
       return { model, nodes: searchNodes(model), refreshMs: null };
     }
   }
@@ -17641,7 +17643,7 @@ function personPage(detail, credits, filter, titles2, platform, t) {
         item,
         status: titles2.statusOf(item),
         marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
-        caption: null,
+        caption: channelCaption(titles2, item),
         maskedAllowed: titles2.maskedAllowed,
         quickRequest: true
       }, platform, t))
@@ -17824,7 +17826,8 @@ async function personView(app, request, ctx) {
     fetch2.get(`/seerr/api/v1/person/${id}/combined_credits`, lang)
   ]);
   const filter = oneOf(query.type, ["all", "movie", "tv"], "all");
-  const model = personPage(detail, credits, filter, titles2, ctx.platform, translator(ctx.lang));
+  const lit = detail ? await withChannels(fetch2, titles2, filmography(credits ?? void 0, detail.knownForDepartment), ctx, translator(ctx.lang)) : titles2;
+  const model = personPage(detail, credits, filter, lit, ctx.platform, translator(ctx.lang));
   if (query.format === "model" || !model) return { view: "person", model };
   return toWire(personDocument(model, { id: String(id), ...filter !== "all" ? { type: filter } : {} }));
 }
@@ -18017,7 +18020,7 @@ function titleBody(input, titles2, ctx, t) {
     item,
     status: titles2.statusOf(item),
     marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
-    caption: null,
+    caption: channelCaption(titles2, item),
     maskedAllowed: titles2.maskedAllowed,
     quickRequest: true
   }, ctx.platform, t);
@@ -18214,6 +18217,9 @@ async function titleView(app, request, ctx) {
     text2(query.profile, 80) || null
   ) : null;
   const verdict = verdicts?.results?.find((v) => v.tmdbId === title.tmdbId && v.mediaType === title.mediaType) ?? null;
+  const parts = (collection?.parts ?? []).map((p) => ({ ...p, mediaType: "movie" }));
+  const alike = (similar?.results ?? []).map((s) => ({ ...s, mediaType: s.mediaType ?? title.mediaType }));
+  const lit = await withChannels(fetch2, titles2, [...parts, ...alike], ctx, t);
   const model = {
     header: titleHeader({
       title,
@@ -18232,9 +18238,9 @@ async function titleView(app, request, ctx) {
       verdict,
       episodes,
       locks: seasonLocks(detail.mediaInfo, [...local, ...locked]),
-      collection: (collection?.parts ?? []).map((p) => ({ ...p, mediaType: "movie" })),
-      similar: (similar?.results ?? []).map((s) => ({ ...s, mediaType: s.mediaType ?? title.mediaType }))
-    }, titles2, ctx, t),
+      collection: parts,
+      similar: alike
+    }, lit, ctx, t),
     seasonsForm: pick
   };
   if (query.format === "model") return { view: "title", model };
