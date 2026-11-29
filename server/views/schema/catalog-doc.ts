@@ -97,7 +97,8 @@ export function searchNodes(page: SearchPageModel): ViewNode[] {
   if (page.people) nodes.push({ kind: "section", icon: null, title: page.people.title, subtitle: null, collapsed: null, actions: [], children: [{
     kind: "grid", layout: "round", row: true, total: null, empty: null, more: null, select: null, seeAll: null,
     items: page.people.items.map((p) => ({ id: `person-${p.id}`, title: p.name, subtitle: p.department, image: image(p.imageUrl, p.name),
-      badges: [], band: null, lines: p.knownFor.slice(0, 2), logos: [], progress: null, rating: null, subject: null, open: action(p.open), primary: null, actions: [] })) }] });
+      // `PeopleRow` : le nom et le département, rien d'autre (« connu pour » n'y est pas).
+      badges: [], band: null, lines: [], logos: [], progress: null, rating: null, subject: null, open: action(p.open), primary: null, actions: [] })) }] });
   if (page.more) nodes.push({ kind: "actions", style: "buttons", items: [stateAction("more", page.more.label, page.more.params, "secondary")] });
   if (page.empty) nodes.push({ kind: "empty", empty: empty(page.empty)! });
   return nodes;

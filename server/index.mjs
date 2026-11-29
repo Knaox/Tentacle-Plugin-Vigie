@@ -17098,9 +17098,10 @@ function searchNodes(page) {
       title: p.name,
       subtitle: p.department,
       image: image(p.imageUrl, p.name),
+      // `PeopleRow` : le nom et le département, rien d'autre (« connu pour » n'y est pas).
       badges: [],
       band: null,
-      lines: p.knownFor.slice(0, 2),
+      lines: [],
       logos: [],
       progress: null,
       rating: null,
