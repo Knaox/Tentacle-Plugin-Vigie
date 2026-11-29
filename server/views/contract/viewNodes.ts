@@ -69,7 +69,7 @@ export function readNode(value: unknown, context: ViewReadContext, depth: number
         children: children(v.children),
         icon: readIcon(v.icon),
         // Additif (29/11) : absent du fil tant qu'il n'est pas posé.
-        ...(v.look === "settings" ? { look: "settings" as const } : {}),
+        ...(v.look === "settings" || v.look === "card" ? { look: v.look } : {}),
       };
     case "columns": {
       const nodes = children(v.children).slice(0, 4);
