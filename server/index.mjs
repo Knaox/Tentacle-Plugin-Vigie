@@ -17594,7 +17594,7 @@ function personDocument(p, state2) {
       image: image(p.imageUrl, p.name),
       backdrop: null,
       meta: [],
-      text: null,
+      text: p.bio?.text ?? null,
       badges: [],
       logos: [],
       subject: null,
@@ -17602,19 +17602,19 @@ function personDocument(p, state2) {
       actions: []
     }
   ];
-  if (p.bio) body.push({ kind: "text", text: p.bio.text, style: "body", tone: "neutral", clamp: 5 });
-  body.push(section2(`${p.filmography.title} (${p.filmography.count})`, [
+  body.push(section2(p.filmography.title, [
     {
       kind: "tabs",
       sticky: false,
+      align: "end",
       param: p.filmography.filter.param,
       style: "segmented",
       selected: p.filmography.filter.options.find((o) => o.selected)?.value ?? null,
       tabs: p.filmography.filter.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null }))
     },
     posterGrid(p.filmography.cards, false)
-  ]));
-  return doc(p.name, p.department, state2, body, null, "medium");
+  ], String(p.filmography.count)));
+  return doc(p.name, null, state2, body, null, "medium");
 }
 function seasonsForm(pick, id = "seasons") {
   if (pick.allTaken) return { kind: "notice", tone: "info", title: null, text: pick.allTaken, actions: [] };
@@ -17812,11 +17812,12 @@ function seasonPick(detail, localSeasons, specials, profiles, isAnime, platform,
   const fields = free.length === 0 ? [] : [
     // Toutes les saisons, comme `QuickSeasonsSheet` : les libres à cocher (leurs épisodes en aide), les prises
     // VERROUILLÉES avec leur état en aide (l'app le pose à droite, en pastille).
+    // Sans aide : la feuille la dit déjà en tête (`QuickSeasonsSheet` ne la répète pas sous la liste).
     {
       kind: "checkboxes",
       key: "seasons",
       label: t("seasonsTitle"),
-      hint: t("quickSeasonsHint"),
+      hint: null,
       options: rows.map((r) => ({
         value: r.number,
         label: r.name,
