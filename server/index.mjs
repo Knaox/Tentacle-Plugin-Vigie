@@ -19101,9 +19101,9 @@ async function adminView(app, request, ctx, config) {
         actions: []
       },
       { kind: "tabs", sticky: false, param: "tab", style: "segmented", selected: tab2, tabs: [
-        { value: "settings", label: t("admTabSettings"), badge: null, icon: null },
-        { value: "users", label: t("admTabUsers"), badge: null, icon: null },
-        { value: "profiles", label: t("admTabProfiles"), badge: null, icon: null }
+        { value: "settings", label: t("admTabSettings"), badge: null, icon: "settings" },
+        { value: "users", label: t("admTabUsers"), badge: null, icon: "users" },
+        { value: "profiles", label: t("admTabProfiles"), badge: null, icon: "layers" }
       ] },
       ...body
     ]
