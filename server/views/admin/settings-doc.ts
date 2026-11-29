@@ -3,17 +3,18 @@
 /* ------------------------------------------------------------------ */
 
 /*
- * Portage de `SettingsTab`, `AdminHeader` et `ConnectionSheet` : la santé de
- * Jellyseerr (version), de Sonarr, Radarr et de Jellyfin vus par lui ; la
- * connexion (adresse, clé — jamais redescendue, `secretSet` dit seulement
- * qu'il y en a une), « Tester » ; l'affichage (activé, nom de l'onglet) ; les
- * demandes (auto-approbation, titres masqués, série entière, limite du jour,
- * épisodes spéciaux décidés par Jellyseerr). Chaque bloc s'enregistre par
- * `PATCH /views/admin/config` (fusion, liste fermée de clés).
+ * Portage de `SettingsTab` : le motif des Réglages de Tentacle (et d'iOS),
+ * des LIGNES GROUPÉES (`section.look: "settings"`) — une icône, un intitulé,
+ * ce qu'il vaut, le geste au bout. Trois groupes : la connexion (Jellyseerr,
+ * Sonarr, Radarr, Jellyfin vu par Jellyseerr), Vigie dans Tentacle (activer,
+ * nom de l'onglet), les demandes. Un interrupteur ou un compteur s'enregistre
+ * de lui-même (`change` → `PATCH /views/admin/config`, sa seule valeur) ; la
+ * connexion et le nom de l'onglet s'éditent dans leur feuille
+ * (`settings-sheets.ts`).
  */
 
-import type { ViewAction, ViewField } from "../contract/viewContract";
-import type { ViewNode } from "../contract/viewContractNodes";
+import type { ViewAction, ViewBadge, ViewField, ViewIcon } from "../contract/viewContract";
+import type { ViewListItem, ViewNode } from "../contract/viewContractNodes";
 import type { PluginConfig } from "../../plugin-config";
 import { navLabelsOf } from "../../plugin-config";
 import type { Translate } from "../text";
@@ -26,61 +27,79 @@ export interface AdminHealth {
   jellyfin: string | null;
 }
 
-const save = (id: string, label: string): ViewAction => ({ id, label, icon: null, tone: "quiet", confirm: null, disabled: false,
+/** Le geste d'un champ de ligne : sa seule valeur part à la configuration, la vue se relit. */
+const patch = (key: string): ViewAction => ({ id: `set-${key}`, label: key, icon: null, tone: "quiet", confirm: null, disabled: false,
   do: { kind: "call", method: "PATCH", path: "/views/admin/config", params: {}, body: {}, after: "refresh" } });
 
-const field = (over: Partial<ViewField> & Pick<ViewField, "key" | "kind" | "label" | "value">): ViewField => ({
+/** Ouvre une feuille d'édition (la ligne porte alors son chevron). */
+const sheet = (id: string, label: string, path: string): ViewAction => ({ id, label, icon: null, tone: "quiet", confirm: null,
+  disabled: false, do: { kind: "view", path, params: {}, as: "sheet" } });
+
+const control = (over: Partial<ViewField> & Pick<ViewField, "key" | "kind" | "label" | "value">): ViewField => ({
   hint: null, placeholder: null, required: false, secretSet: false, options: [], min: null, max: null, step: null,
-  debounceMs: null, change: null, ...over,
-  // Une aide de champ tient en 200 caractères (contrat) : coupée à la dernière phrase entière.
-  ...(over.hint ? { hint: fitLine(over.hint, 200) } : {}),
+  debounceMs: null, change: patch(over.key), ...over,
 });
 
-const state = (s: string | undefined, t: Translate) => ({
-  label: s ? t(`admArrShort_${s === "ok" ? "ok" : s === "missing" ? "missing" : "unreachable"}`) : t("admArrUnknown"),
-  tone: s === "ok" ? "success" as const : s ? "danger" as const : "neutral" as const,
+const row = (id: string, icon: ViewIcon, title: string, subtitle: string | null,
+  extra: Partial<ViewListItem> = {}): ViewListItem => ({
+  id, title, subtitle: subtitle ? fitLine(subtitle, 200) : null, text: null, image: null, icon, badges: [], meta: [], logos: [],
+  progress: null, subject: null, open: null, primary: null, actions: [], controls: [], detail: [], ...extra,
 });
+
+const group = (title: string, items: ViewListItem[], caption: string | null = null): ViewNode => ({
+  kind: "section", icon: null, title, subtitle: caption, collapsed: null, actions: [], look: "settings",
+  children: [{ kind: "list", thumb: "square", total: null, empty: null, more: null, select: null, items }],
+});
+
+/** La pastille d'un service vu par Jellyseerr (`arrChip`) : à point quand l'état est connu. */
+function probe(state: string | null | undefined, t: Translate): ViewBadge {
+  if (!state) return { label: t("admArrUnknown"), tone: "neutral" };
+  const ok = state === "ok";
+  return { label: t(`admArrShort_${ok ? "ok" : state === "missing" ? "missing" : "unreachable"}`), tone: ok ? "success" : state === "missing" ? "neutral" : "danger" };
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
 
 export function settingsNodes(config: PluginConfig, health: AdminHealth | null, specialSeasons: boolean, t: Translate): ViewNode[] {
   const labels = navLabelsOf(config) as { fr?: string; en?: string };
-  // Dans un formulaire, un interrupteur part avec l'envoi du formulaire (le contrat ne garde `change` qu'aux lignes).
-  const toggle = (key: string, label: string, hint: string): ViewField =>
-    field({ key, kind: "toggle", label, hint, value: config[key] === true });
   const configured = Boolean(config.url && config.apiKey);
-  const nodes: ViewNode[] = [
-    { kind: "section", icon: null, title: t("admGroupConnection"), subtitle: t("admArrHint"), collapsed: null, actions: [], children: [
-      { kind: "facts", rows: [
-        { label: "Jellyseerr", value: !configured ? t("admConnectionNotSet") : health?.ok ? t("admVersion", { version: health.version ?? "" }) : t("statusError"),
-          tone: !configured ? "neutral" : health?.ok ? "success" : "danger" },
-        { label: `Sonarr · ${t("admSonarrRole")}`.slice(0, 60), value: state(health?.arr?.sonarr, t).label, tone: state(health?.arr?.sonarr, t).tone },
-        { label: `Radarr · ${t("admRadarrRole")}`.slice(0, 60), value: state(health?.arr?.radarr, t).label, tone: state(health?.arr?.radarr, t).tone },
-        { label: t("admJellyfinFromSeerr").slice(0, 60), value: state(health?.jellyfin ?? undefined, t).label, tone: state(health?.jellyfin ?? undefined, t).tone },
-      ] },
-      ...(health?.jellyfin === "unreachable" ? [{ kind: "notice" as const, tone: "warning" as const, title: null, text: t("admJellyfinBroken"), actions: [] }] : []),
-      { kind: "form", id: "connection", secondary: [
-        { id: "test", label: t("testButton"), icon: null, tone: "secondary", confirm: null, disabled: !configured,
-          do: { kind: "call", method: "POST", path: "/views/admin/test", params: {}, body: {}, after: "none" } },
-      ], fields: [
-        field({ key: "url", kind: "url", label: t("urlLabel"), placeholder: t("urlPlaceholder"), required: true, value: String(config.url ?? "") }),
-        field({ key: "apiKey", kind: "secret", label: t("apiKeyLabel"), required: !config.apiKey, value: null, secretSet: Boolean(config.apiKey) }),
-      ], submit: { ...save("connection", t("save")), tone: "primary" } },
-    ] },
-    { kind: "section", icon: null, title: t("admDisplayTitle"), subtitle: null, collapsed: null, actions: [], children: [
-      { kind: "form", id: "display", secondary: [], submit: { ...save("labels", t("save")), tone: "secondary" }, fields: [
-        toggle("enabled", t("toggleEnabled"), t("toggleEnabledDesc")),
-        field({ key: "navLabelFr", kind: "text", label: `${t("admNavLabel")} (FR)`, value: labels.fr ?? "" }),
-        field({ key: "navLabelEn", kind: "text", label: `${t("admNavLabel")} (EN)`, value: labels.en ?? "" }),
-      ] },
-    ] },
-    { kind: "section", icon: null, title: t("admRequestsTitle"), subtitle: null, collapsed: null, actions: [], children: [
-      { kind: "form", id: "requests", secondary: [], submit: { ...save("requests", t("save")), tone: "secondary" }, fields: [
-        toggle("autoApprove", t("toggleAutoApprove"), t("toggleAutoApproveDesc")),
-        toggle("allowMaskedRequests", t("toggleMaskedRequests"), t("toggleMaskedRequestsDesc")),
-        toggle("deleteWholeSeries", t("toggleWholeSeries"), t("toggleWholeSeriesDesc")),
-        field({ key: "userLimit", kind: "number", label: t("admDefaultLimit"), hint: t("admDefaultLimitHint"), value: Number(config.userLimit ?? 0), min: 0, max: 999, step: 1 }),
-      ] },
-      { kind: "facts", rows: [{ label: t("admSpecialSeasons"), value: t(specialSeasons ? "statusConnected" : "admArrShort_missing"), tone: "neutral" }] },
-    ] },
+  const jellyseerr: ViewBadge = !configured ? { label: t("statusNotConfigured"), tone: "neutral" }
+    : health?.ok ? { label: health.version ? t("admVersion", { version: health.version }) : t("statusConnected"), tone: "success" }
+      : { label: t("statusError"), tone: "danger" };
+  const arr = health?.ok ? health.arr : null;
+  const toggle = (key: string, icon: ViewIcon, title: string, hint: string) =>
+    row(key, icon, title, hint, { controls: [control({ key, kind: "toggle", label: title, value: config[key] === true })] });
+  return [
+    group(t("admGroupConnection"), [
+      row("jellyseerr", "link", "Jellyseerr", configured ? hostOf(String(config.url)) : t("admConnectionNotSet"),
+        { badges: [jellyseerr], open: sheet("connection", t("admConnectionTitle"), "/views/admin/connection") }),
+      row("sonarr", "tv", "Sonarr", t("admSonarrRole"), { badges: [probe(arr?.sonarr, t)] }),
+      row("radarr", "film", "Radarr", t("admRadarrRole"), { badges: [probe(arr?.radarr, t)] }),
+      row("jellyfin", "users", t("admJellyfinFromSeerr"), t("admJellyfinRole"), { badges: [probe(health?.ok ? health.jellyfin : null, t)] }),
+    ], t("admArrHint")),
+    ...(health?.ok && health.jellyfin === "unreachable"
+      ? [{ kind: "notice" as const, tone: "warning" as const, title: null, text: t("admJellyfinBroken"), actions: [] }] : []),
+    group(t("admDisplayTitle"), [
+      toggle("enabled", "eye", t("toggleEnabled"), t("toggleEnabledDesc")),
+      row("navLabel", "compass", t("admNavLabel"), t("admNavLabelSummary", { fr: labels.fr || "Vigie", en: labels.en || "Vigie" }),
+        { open: sheet("label", t("admNavLabel"), "/views/admin/label") }),
+    ]),
+    group(t("admRequestsTitle"), [
+      toggle("autoApprove", "check", t("toggleAutoApprove"), t("toggleAutoApproveDesc")),
+      toggle("allowMaskedRequests", "eye-off", t("toggleMaskedRequests"), t("toggleMaskedRequestsDesc")),
+      toggle("deleteWholeSeries", "trash", t("toggleWholeSeries"), t("toggleWholeSeriesDesc")),
+      row("specialSeasons", "tv", t("admSpecialSeasons"), t("admSpecialSeasonsDesc"),
+        { badges: [{ label: t(specialSeasons ? "admSpecialSeasonsOn" : "admSpecialSeasonsOff"), tone: specialSeasons ? "success" : "neutral" }] }),
+      row("userLimit", "clock", t("admDefaultLimit"), t("admDefaultLimitHint"), {
+        controls: [control({ key: "userLimit", kind: "number", label: t("admDefaultLimit"), value: Number(config.userLimit ?? 0),
+          min: 0, max: 999, step: 1 })],
+      }),
+    ]),
   ];
-  return nodes;
 }
