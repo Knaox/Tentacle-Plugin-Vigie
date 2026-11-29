@@ -41,6 +41,8 @@ export interface TitleHeaderModel {
   gaps: string | null;
   channel: string | null;
   providers: Array<{ name: string; logoUrl: string | null }>;
+  /** « Disponible sur » : le panneau des plateformes de la colonne de côté. */
+  providersTitle: string;
   actions: ActionModel[];
   /** Le film à demander : son profil, puis le geste ; `null` s'il n'est pas libre. */
   request: { fields: FieldModel[]; submit: Extract<ActionModel, { kind: "call" }> & { feedback: { success: string; error: string } }; hint: string | null } | null;
@@ -109,6 +111,7 @@ export function titleHeader(input: HeaderInput, ctx: ViewContext, t: Translate):
     gaps: status?.state === "partial" ? gapText(gapsFromSeasons(tv?.mediaInfo?.seasons), t, "long") : null,
     channel: verdict && !here ? channelOf(verdict, ctx, t) : null,
     providers: providers.map((p) => ({ name: p.name, logoUrl: tmdbImage(p.logoPath, "w92") })),
+    providersTitle: t("availableOn"),
     actions,
     request: movieFree ? {
       fields: usable.length > 0 ? [{ kind: "select", key: "profileId", label: t("profileLabel"), value: null, options: usable.map((p) => ({ value: p.id, label: p.name })) }] : [],
