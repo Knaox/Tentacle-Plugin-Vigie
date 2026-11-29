@@ -69,6 +69,8 @@ export function readNode(value: unknown, context: ViewReadContext, depth: number
         actions: readActions(v.actions, 4, context),
         children: children(v.children),
         icon: readIcon(v.icon),
+        // Additif (29/11) : absent du fil tant qu'il n'est pas posé.
+        ...(v.look === "settings" ? { look: "settings" as const } : {}),
       };
     case "columns": {
       const nodes = children(v.children).slice(0, 4);
@@ -91,6 +93,8 @@ export function readNode(value: unknown, context: ViewReadContext, depth: number
         subject: readTitleKey(v.subject),
         open: readAction(v.open, context),
         actions: readActions(v.actions, 6, context),
+        // Additif (29/11) : absent du fil tant qu'il n'est pas posé.
+        ...(readIcon(v.icon) ? { icon: readIcon(v.icon) } : {}),
       };
     }
     case "tabs": {

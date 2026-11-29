@@ -66,6 +66,8 @@ export const VIEW_ICONS = [
   "compass", "layers", "inbox",
   // Ajout additif (vague 4G) : l'étincelle des animés (`SparkIcon` de l'extension de demandes).
   "sparkle",
+  // Ajouts additifs (29/11) : l'administration des extensions (réglettes, grille, prise).
+  "sliders", "grid", "plug",
 ] as const;
 export type ViewIcon = (typeof VIEW_ICONS)[number];
 
