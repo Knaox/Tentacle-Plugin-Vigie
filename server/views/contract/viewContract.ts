@@ -29,6 +29,10 @@
  * `apps/backend/src/plugins/views/` (sans les tests), tenu par
  * `viewsMirror.test.ts`. On le modifie ICI, puis on recopie. Une extension le
  * recopie de même pour éprouver ses vues dans ses tests.
+ *
+ * Les champs ajoutés APRÈS la première version (vague 4G : `badge.icon`, `action.pressed`, `backdrop` d'une case,
+ * `eyebrow` d'un en-tête, `align`, `width`) sont FACULTATIFS dans ces types : une extension qui construit ses
+ * documents avec eux n'a rien à ajouter ; la lecture les pose toujours (`null`, `start`).
  */
 
 /** La version du contrat que lit ce code. */
@@ -75,6 +79,8 @@ export interface ViewImage {
 export interface ViewBadge {
   label: string;
   tone: ViewTone;
+  /** L'icône devant le libellé (« ⏱ Demandé »), de la liste fermée. */
+  icon?: ViewIcon | null;
 }
 
 /** Un logo (une plateforme…) : son image, sinon ses initiales tirées de `label`. */
@@ -159,6 +165,11 @@ export interface ViewAction {
   tone: ViewActionTone;
   confirm: ViewConfirm | null;
   disabled: boolean;
+  /**
+   * L'état d'une BASCULE (« Ma liste », « J'aime ») : vrai = allumée (signet plein, cœur plein),
+   * faux = éteinte, `null` = l'extension ne le dit pas (dessinée éteinte).
+   */
+  pressed?: boolean | null;
   do: ViewDo;
 }
 

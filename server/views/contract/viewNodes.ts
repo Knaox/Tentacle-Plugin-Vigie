@@ -6,7 +6,7 @@
  */
 
 import type {
-  ViewActionsStyle, ViewGridLayout, ViewNode, ViewTab, ViewTextStyle, ViewThumb,
+  ViewActionsStyle, ViewGridLayout, ViewNode, ViewTab, ViewTabsStyle, ViewTextStyle, ViewThumb,
 } from "./viewContractNodes";
 import { readAction, readActions, readCallAction } from "./viewActions";
 import { readCalendar, readCarousel, readFacts, readFilters, readStats, readSteps, readTable } from "./viewBlocks";
@@ -14,7 +14,7 @@ import { readFieldsAll } from "./viewFields";
 import { readEmpty, readGridItem, readItems, readListItem, readMore, readSelect, readTotal } from "./viewItems";
 import { readImage, readLogos, type ViewReadContext } from "./viewMedia";
 import {
-  isRecord, readBadge, readBadges, readEnum, readIcon, readKey, readLine, readLines, readList, readNumber,
+  isRecord, readAlign, readBadge, readBadges, readEnum, readIcon, readKey, readLine, readLines, readList, readNumber,
   readParagraphs, readProgress, readTitleKey, readTone,
 } from "./viewText";
 
@@ -25,6 +25,7 @@ const STYLES: readonly ViewTextStyle[] = ["body", "caption", "title", "heading"]
 const LAYOUTS: readonly ViewGridLayout[] = ["poster", "landscape", "square", "round"];
 const THUMBS: readonly ViewThumb[] = ["square", "poster", "round"];
 const ACTION_STYLES: readonly ViewActionsStyle[] = ["buttons", "tiles"];
+const TABS_STYLES: readonly ViewTabsStyle[] = ["tabs", "segmented", "pills"];
 const FORM_ID = /^[A-Za-z0-9_-]{1,40}$/;
 
 /** Les enfants d'un bloc (60 au plus), au niveau `depth`. */
@@ -78,6 +79,7 @@ export function readNode(value: unknown, context: ViewReadContext, depth: number
       if (!title) return null;
       return {
         kind: "header",
+        eyebrow: readLine(v.eyebrow, 60),
         title,
         subtitle: readLine(v.subtitle, 200),
         image: readImage(v.image, context),
@@ -96,8 +98,8 @@ export function readNode(value: unknown, context: ViewReadContext, depth: number
       const tabs = readList(v.tabs, 12, readTab);
       if (!param || tabs.length < 2) return null;
       const selected = typeof v.selected === "string" && tabs.some((tab) => tab.value === v.selected) ? v.selected : null;
-      const style = v.style === "segmented" ? "segmented" : "tabs";
-      return { kind: "tabs", param, style, selected, tabs, sticky: v.sticky === true };
+      const style = readEnum(v.style, TABS_STYLES) ?? "tabs";
+      return { kind: "tabs", param, style, selected, tabs, sticky: v.sticky === true, align: readAlign(v.align) };
     }
     case "list":
       return {
@@ -184,7 +186,8 @@ export function readNode(value: unknown, context: ViewReadContext, depth: number
       return items.length > 0 ? { kind: "actions", items, style: readEnum(v.style, ACTION_STYLES) ?? "buttons" } : null;
     }
     case "empty": {
-      const empty = readEmpty(v, context);
+      // La forme à plat (`{ kind, title, … }`), ou celle que la lecture RENVOIE (`{ kind, empty: { … } }`).
+      const empty = readEmpty(isRecord(v.empty) ? v.empty : v, context);
       return empty ? { kind: "empty", empty } : null;
     }
     case "divider":

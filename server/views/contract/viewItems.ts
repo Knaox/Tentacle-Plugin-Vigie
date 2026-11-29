@@ -98,6 +98,7 @@ export function readGridItem(value: unknown, context: ViewReadContext): ViewGrid
     title,
     subtitle: readLine(value.subtitle, 120),
     image: readImage(value.image, context),
+    backdrop: readImage(value.backdrop, context),
     badges: readBadges(value.badges),
     band: readBand(value.band),
     lines: readLines(value.lines, 3, 80),

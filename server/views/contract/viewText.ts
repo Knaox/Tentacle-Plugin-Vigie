@@ -79,6 +79,9 @@ export function readEnum<T extends string>(value: unknown, allowed: readonly T[]
 
 export const readIcon = (value: unknown): ViewIcon | null => readEnum(value, VIEW_ICONS);
 
+/** La place d'un outil dans sa rangée : `end` seulement s'il est dit, sinon le début. */
+export const readAlign = (value: unknown): "start" | "end" => (value === "end" ? "end" : "start");
+
 const TONES: readonly ViewTone[] = ["neutral", "info", "success", "warning", "danger"];
 export const readTone = (value: unknown): ViewTone => readEnum(value, TONES) ?? "neutral";
 
@@ -130,7 +133,7 @@ export function readStringMap(value: unknown): Record<string, string> {
 export function readBadge(value: unknown): ViewBadge | null {
   if (!isRecord(value)) return null;
   const label = readLine(value.label, 40);
-  return label ? { label, tone: readTone(value.tone) } : null;
+  return label ? { label, tone: readTone(value.tone), icon: readIcon(value.icon) } : null;
 }
 
 export const readBadges = (value: unknown): ViewBadge[] => readList(value, 4, readBadge);
