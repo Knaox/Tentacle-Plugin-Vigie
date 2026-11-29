@@ -17626,27 +17626,7 @@ function seasonsForm(pick, id = "seasons") {
   return { kind: "form", id, fields: pick.fields.map(field), submit, secondary: [] };
 }
 function seasonsDocument(pick, more, state2) {
-  const body = [
-    { kind: "list", thumb: "square", total: pick.seasons.length, empty: null, more: null, select: null, items: pick.seasons.map((s) => ({
-      id: `season-${s.number}`,
-      title: s.name,
-      subtitle: s.detail,
-      text: null,
-      image: null,
-      icon: null,
-      badges: [stateBadge2(s.state)].filter((b) => b !== null),
-      meta: [],
-      logos: [],
-      progress: null,
-      subject: null,
-      open: null,
-      primary: null,
-      actions: [],
-      controls: [],
-      detail: []
-    })) },
-    seasonsForm(pick)
-  ];
+  const body = [seasonsForm(pick)];
   if (more) body.push({ kind: "actions", style: "buttons", items: [more] });
   return doc(pick.title, pick.hint, state2, body, null, "narrow");
 }
@@ -17830,12 +17810,20 @@ function seasonPick(detail, localSeasons, specials, profiles, isAnime, platform,
   const free = rows.filter((r) => r.free);
   const usable = profilesFor(profiles, "tv", isAnime);
   const fields = free.length === 0 ? [] : [
+    // Toutes les saisons, comme `QuickSeasonsSheet` : les libres à cocher (leurs épisodes en aide), les prises
+    // VERROUILLÉES avec leur état en aide (l'app le pose à droite, en pastille).
     {
       kind: "checkboxes",
       key: "seasons",
       label: t("seasonsTitle"),
       hint: t("quickSeasonsHint"),
-      options: free.map((r) => ({ value: r.number, label: r.name, checked: false, disabled: false, hint: r.detail }))
+      options: rows.map((r) => ({
+        value: r.number,
+        label: r.name,
+        checked: false,
+        disabled: !r.free,
+        hint: r.free ? r.detail : r.state?.label ?? r.detail
+      }))
     },
     ...usable.length > 0 ? [{
       kind: "select",
