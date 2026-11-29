@@ -17659,18 +17659,19 @@ function titleDocument(h, b, pick, state3) {
     if (h.request.hint) body.push({ kind: "text", text: h.request.hint, style: "caption", tone: "neutral", clamp: null });
   }
   if (h.closedNote) body.push({ kind: "notice", tone: "neutral", title: null, text: h.closedNote, actions: [] });
-  if (b.synopsis) body.push(
+  const main = [];
+  if (b.synopsis) main.push(section2(b.synopsis.title, [
     ...b.synopsis.tagline ? [{ kind: "text", text: b.synopsis.tagline, style: "caption", tone: "neutral", clamp: null }] : [],
     { kind: "text", text: b.synopsis.text, style: "body", tone: "neutral", clamp: 4 }
-  );
-  if (b.nextEpisode) body.push({
+  ]));
+  if (b.nextEpisode) main.push({
     kind: "notice",
     tone: "info",
     title: b.nextEpisode.title,
     text: `${b.nextEpisode.code} \xB7 ${b.nextEpisode.name} \u2014 ${b.nextEpisode.when}`,
     actions: [action(b.nextEpisode.open)]
   });
-  if (b.seasons) body.push(section2(b.seasons.title, [
+  if (b.seasons) main.push(section2(b.seasons.title, [
     { kind: "list", thumb: "square", total: b.seasons.items.length, empty: null, more: null, select: null, items: b.seasons.items.map((s) => ({
       id: `season-${s.number}`,
       title: s.name,
@@ -17700,7 +17701,7 @@ function titleDocument(h, b, pick, state3) {
     })) },
     ...pick && !pick.allTaken ? [seasonsForm(pick)] : []
   ], b.seasons.hint));
-  if (b.cast) body.push(section2(b.cast.title, [{
+  if (b.cast) main.push(section2(b.cast.title, [{
     kind: "grid",
     layout: "round",
     row: true,
@@ -17726,10 +17727,15 @@ function titleDocument(h, b, pick, state3) {
       actions: []
     }))
   }]));
-  const facts = [];
-  if (b.releases) facts.push(section2(b.releases.title, [{ kind: "facts", rows: [...b.releases.lines, ...b.releases.outlook ? [b.releases.outlook] : []].map((line, i) => ({ label: i === 0 ? b.releases.title : "\xB7", value: line, tone: "neutral" })) }]));
-  if (b.facts) facts.push(section2(b.facts.title, [{ kind: "facts", rows: b.facts.rows.map((r) => ({ ...r, tone: "neutral" })) }]));
-  if (facts.length > 0) body.push({ kind: "columns", children: facts });
+  const side = [];
+  if (b.releases) side.push(section2(b.releases.title, [
+    ...b.releases.lines.map((line) => ({ kind: "text", text: line, style: "body", tone: "neutral", clamp: null })),
+    ...b.releases.outlook ? [{ kind: "text", text: b.releases.outlook, style: "caption", tone: "neutral", clamp: null }] : []
+  ]));
+  if (b.facts) side.push(section2(b.facts.title, [{ kind: "facts", rows: b.facts.rows.map((r) => ({ ...r, tone: "neutral" })) }]));
+  const column = (children) => ({ kind: "section", icon: null, title: null, subtitle: null, collapsed: null, actions: [], children });
+  if (main.length > 0 && side.length > 0) body.push({ kind: "columns", aside: true, children: [column(main), column(side)] });
+  else body.push(...main, ...side);
   if (b.collection) body.push(section2(b.collection.title, [posterGrid(b.collection.cards, true)], b.collection.subtitle));
   if (b.similar) body.push(section2(b.similar.title, [posterGrid(b.similar.cards, true)]));
   return doc(h.name, h.eyebrow, state3, body, 3e4);
@@ -18012,7 +18018,7 @@ function titleBody(input, titles2, ctx, t) {
   const parts = sortParts(input.collection);
   const releaseText = input.verdict ? releaseLines(input.verdict, ctx, t) : [];
   return {
-    synopsis: detail.overview ? { tagline: detail.tagline ? `\xAB ${detail.tagline} \xBB` : null, text: detail.overview, collapsedAt: 260 } : null,
+    synopsis: detail.overview ? { title: t("synopsisTitle"), tagline: detail.tagline ? `\xAB ${detail.tagline} \xBB` : null, text: detail.overview, collapsedAt: 260 } : null,
     nextEpisode: next && nextDay ? {
       title: t("nextEpisodeTitle"),
       code: `S${next.seasonNumber}E${next.episodeNumber}`,
