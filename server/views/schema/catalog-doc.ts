@@ -38,8 +38,8 @@ export function filterSections(sheet: FilterSheetModel): ViewFilterSection[] {
   });
 }
 
-/** Les icônes du type (`BrowseToolbar` : calques, pellicule, écran, étincelle — l'étoile, faute d'étincelle au contrat). */
-const TYPE_ICON: Record<string, ViewIcon> = { all: "layers", movies: "film", movie: "film", tv: "tv", anime: "star" };
+/** Les icônes du type (`BrowseToolbar` : calques, pellicule, écran, étincelle). */
+const TYPE_ICON: Record<string, ViewIcon> = { all: "layers", movies: "film", movie: "film", tv: "tv", anime: "sparkle" };
 
 export function catalogNodes(page: CatalogPageModel): ViewNode[] {
   const nodes: ViewNode[] = [];

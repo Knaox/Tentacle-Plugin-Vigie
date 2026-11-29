@@ -16907,7 +16907,7 @@ function filterSections(sheet2) {
     }
   });
 }
-var TYPE_ICON = { all: "layers", movies: "film", movie: "film", tv: "tv", anime: "star" };
+var TYPE_ICON = { all: "layers", movies: "film", movie: "film", tv: "tv", anime: "sparkle" };
 function catalogNodes(page) {
   const nodes = [];
   if (page.back) nodes.push({ kind: "actions", style: "buttons", items: [action(page.back)] });
@@ -17114,7 +17114,7 @@ function calendarNodes(page, anchor) {
 }
 
 // server/views/schema/discover-doc.ts
-var ENTRANCE_ICONS = { movies: "film", tv: "tv", anime: "star", filters: "filter" };
+var ENTRANCE_ICONS = { movies: "film", tv: "tv", anime: "sparkle", filters: "filter" };
 function section(title, subtitle2, children, icon = null) {
   return { kind: "section", icon, title, subtitle: subtitle2, collapsed: null, actions: [], children };
 }

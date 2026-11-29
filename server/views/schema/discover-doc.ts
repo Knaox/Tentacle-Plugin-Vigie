@@ -9,7 +9,7 @@ import { cardAction, posterGrid } from "./cards-doc";
 import type { ViewIcon } from "../contract/viewContract";
 
 /** Les quatre entrées du catalogue en TUILES à icône (`CatalogEntrances`) : films, séries, animés, filtres. */
-const ENTRANCE_ICONS: Record<string, ViewIcon> = { movies: "film", tv: "tv", anime: "star", filters: "filter" };
+const ENTRANCE_ICONS: Record<string, ViewIcon> = { movies: "film", tv: "tv", anime: "sparkle", filters: "filter" };
 
 function section(title: string, subtitle: string | null, children: ViewNode[], icon: ViewIcon | null = null): ViewNode {
   return { kind: "section", icon, title, subtitle, collapsed: null, actions: [], children };
