@@ -21,6 +21,17 @@ test("un parcours pose ses réglages, un paramètre explicite les remplace", () 
   assert.equal(readPreset("../../etc").kind, "all");
 });
 
+test("« Tout effacer » : une valeur vide retire le filtre, jamais un filtre « 0 »", () => {
+  const cleared = readCatalogParams({ preset: "provider:movies:8", genres: "", providers: "", tvstatus: "", type: "tv" });
+  assert.deepEqual(cleared.filters.genres, []);
+  assert.deepEqual(cleared.filters.watchProviders, []);
+  assert.deepEqual(cleared.filters.tvStatus, []);
+  assert.deepEqual(readCatalogParams({ providers: "8,,337" }).filters.watchProviders, [8, 337]);
+  const page = catalogPage(readCatalogParams({ genres: "", providers: "" }), { items: [], total: 0, capped: false, failed: false, providers: [] }, emptyTitleContext(), ctx, t);
+  assert.deepEqual(page.pills, []);
+  assert.equal(page.clearAll, null);
+});
+
 test("changer de type traduit les genres ; le statut ne vaut que pour les séries", () => {
   const p = readCatalogParams({ preset: "genre:movie:878", type: "tv", tvstatus: "3" });
   assert.deepEqual(p.filters.genres, [10765]);

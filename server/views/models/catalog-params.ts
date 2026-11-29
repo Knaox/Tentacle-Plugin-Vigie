@@ -69,8 +69,11 @@ export function readPreset(value: unknown): CatalogPreset {
   }
 }
 
+// Une valeur VIDE (« Tout effacer », une puce retirée) est une liste vide, jamais « 0 » : `Number("")`
+// vaut 0, et le catalogue filtrait alors par la plateforme ou le genre n° 0 (puce « #0 », aucun titre).
 const ids = (value: unknown, max = 30): number[] | null => typeof value === "string"
-  ? value.split(",").map(Number).filter((n) => Number.isInteger(n) && n >= 0).slice(0, max) : null;
+  ? value.split(",").filter((part) => part.trim() !== "").map(Number)
+    .filter((n) => Number.isInteger(n) && n >= 0).slice(0, max) : null;
 
 const year = (value: unknown): number | null | undefined => {
   if (value === undefined) return undefined;
