@@ -20,7 +20,7 @@ import { titleView } from "./title-route";
 import { seasonView } from "./season-episodes";
 import { registerActRoute } from "./act-route";
 import { registerAdminRoutes, type AdminConfigPort } from "./admin/admin-routes";
-import { adminProfileView, adminUserView, adminView } from "./admin/admin-view";
+import { adminProfileView, adminSettingsSheet, adminUserView, adminView } from "./admin/admin-view";
 
 export { readCalendarParams, readRequestsParams } from "./read-params";
 
@@ -38,6 +38,8 @@ export function registerViewRoutes(app: FastifyInstance, db: VigieDb, options?: 
     app.get("/views/admin", guard, async (request) => adminView(app, request, await viewContextOf(request, langOf), options.config));
     app.get("/views/admin/user", guard, async (request) => adminUserView(app, request, await viewContextOf(request, langOf)));
     app.get("/views/admin/profile", guard, async (request) => adminProfileView(app, request, await viewContextOf(request, langOf), options.config));
+    app.get("/views/admin/connection", guard, async (request) => adminSettingsSheet("connection", await viewContextOf(request, langOf), options.config));
+    app.get("/views/admin/label", guard, async (request) => adminSettingsSheet("label", await viewContextOf(request, langOf), options.config));
   }
 
   app.get("/views/hub", async (request) => hubView(app, request, await viewContextOf(request, langOf)));

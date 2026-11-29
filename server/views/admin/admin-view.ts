@@ -24,6 +24,7 @@ import type { AdminConfigPort } from "./admin-routes";
 import { profileDocument, profilesNodes, type ArrOptions } from "./profiles-doc";
 import { emptyProfile } from "../../../src/components/admin/profiles/profileSummary";
 import { settingsNodes, type AdminHealth } from "./settings-doc";
+import { connectionDocument, labelDocument } from "./settings-sheets";
 import { userDocument, usersNodes } from "./users-doc";
 
 const TABS = ["settings", "users", "profiles"] as const;
@@ -58,9 +59,9 @@ export async function adminView(app: FastifyInstance, request: FastifyRequest, c
     refreshMs: tab === "users" ? 15_000 : null, toolbar: [],
     body: [
       { kind: "header", title: "Vigie", subtitle: shown !== DEFAULT_NAV_LABEL ? t("admTabShownAs", { label: shown }) : t("admSubtitle"),
-        image: null, backdrop: null, meta: [], text: null, badges: [status], logos: [], subject: null, open: null, actions: [] },
+        image: null, backdrop: null, meta: [], text: null, badges: [status], logos: [], subject: null, open: null, actions: [], icon: "compass" },
       { kind: "tabs", sticky: false, param: "tab", style: "segmented", selected: tab, tabs: [
-        { value: "settings", label: t("admTabSettings"), badge: null, icon: "settings" },
+        { value: "settings", label: t("admTabSettings"), badge: null, icon: "sliders" },
         { value: "users", label: t("admTabUsers"), badge: null, icon: "users" },
         { value: "profiles", label: t("admTabProfiles"), badge: null, icon: "layers" },
       ] },
@@ -88,4 +89,10 @@ export async function adminProfileView(app: FastifyInstance, request: FastifyReq
   const found = profiles.find((p) => p.id === id);
   const options = await selfFetch(app, request).get<ArrOptions>("/profiles/options");
   return toWire(profileDocument(found ?? emptyProfile(), !found, options, translator(ctx.lang)));
+}
+
+/** Les feuilles d'édition des Réglages : la connexion à Jellyseerr, le nom de l'onglet. */
+export function adminSettingsSheet(which: "connection" | "label", ctx: ViewContext, config: AdminConfigPort): unknown {
+  const t = translator(ctx.lang);
+  return toWire(which === "connection" ? connectionDocument(config.read(), t) : labelDocument(config.read(), t));
 }
