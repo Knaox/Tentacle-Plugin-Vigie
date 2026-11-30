@@ -19,6 +19,20 @@ auto-bumpé par le message du commit (`feat`→mineure, `fix`→patch, `!`→maj
 
 ---
 
+## [1.32.0]
+### FR
+- **Vigie dans la nouvelle application de bureau Tentacle** : Découvrir, le catalogue, le calendrier des sorties, Mes demandes, la fiche d'un titre, ses saisons et la page d'une personne s'affichent nativement, au même soin que le reste de l'application
+- **Demander un film en un clic** depuis sa fiche : « Demander » est le premier bouton, et un choix de qualité n'apparaît que s'il y en a un à faire ; une série garde « Choisir les saisons »
+- **L'état d'une demande se lit d'un coup d'œil** : « Demandé », « En route », « Disponible », sur les affiches comme sur la fiche
+- Les réglages de Vigie, ses utilisateurs et ses profils se règlent aussi depuis l'application de bureau
+- Demande le serveur Tentacle 1.50.0 ou plus récent ; les serveurs plus anciens gardent la version 1.31.0
+### EN
+- **Vigie in the new Tentacle desktop app**: Discover, the catalog, the release calendar, My requests, a title's page, its seasons and a person's page are drawn natively, with the same care as the rest of the app
+- **Request a movie in one click** from its page: "Request" is the first button, and a quality choice only shows when there is one to make; a series keeps "Choose seasons"
+- **A request's status at a glance**: "Requested", "On the way", "Available", on posters and on the title page
+- Vigie's settings, users and profiles can also be managed from the desktop app
+- Requires Tentacle server 1.50.0 or later; older servers keep version 1.31.0
+
 ## [1.31.0]
 ### FR
 - **« Votre demande est en attente »** : quand une demande se bloque, un seul avis dit le titre, ce qui se passe et ce qu'il faut en attendre — « ça se réglera tout seul » seulement là où c'est vrai

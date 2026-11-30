@@ -21,3 +21,12 @@ test("une version SQLite sans plancher 1.25 est refusée", () => {
   assert.doesNotThrow(() => assertStorageFloor({ storage: { sqlite: true } }, "1.25.0"));
   assert.doesNotThrow(() => assertStorageFloor({}, "0.9.0"));
 });
+
+/*
+ * Décision de Damien (30/11) : la refonte (vues du bureau GPUI) ne va qu'aux serveurs 1.50.0 et plus
+ * récents. Les serveurs ≥ 1.25 lisent ce plancher (`versions[].minTentacleVersion`) ; les plus anciens
+ * gardent `latestVersion`, que la publication ne pose jamais sur une version qui exige 1.25 ou plus.
+ */
+test("le plugin.json publié exige Tentacle 1.50.0 au moins", () => {
+  assert.equal(manifest.minTentacleVersion, "1.50.0");
+});

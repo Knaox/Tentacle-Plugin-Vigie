@@ -18515,7 +18515,7 @@ var plugin_default = {
     "desktop",
     "mobile"
   ],
-  minTentacleVersion: "1.30.0",
+  minTentacleVersion: "1.50.0",
   storage: {
     sqlite: true
   },
