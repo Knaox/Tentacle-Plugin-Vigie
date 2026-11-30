@@ -9,6 +9,7 @@ import { titleHeader } from "../models/title-header";
 import { emptyTitleContext } from "../sources/title-context";
 import { translator } from "../text";
 import type { ViewContext } from "../view-context";
+import { cardAction } from "./cards-doc";
 import { personDocument, restrictedDocument, seasonsDocument, titleDocument } from "./sheets-doc";
 import { plainSpaces, readBack } from "./testing";
 
@@ -67,4 +68,13 @@ test("saisons, personne, titre caché : servis puis relus = construits", () => {
   assert.deepEqual(readBack(p), plainSpaces(p));
   const hidden = restrictedDocument(t("restrictedTitle"), t("restrictedTitleHint"));
   assert.deepEqual(readBack(hidden), plainSpaces(hidden));
+});
+
+test("« Choisir les saisons » porte le « + » de « Demander », partout où le geste paraît", () => {
+  const seasons = cardAction({ kind: "view", id: "seasons", label: t("chooseSeasons"), style: "primary", presentation: "sheet",
+    view: { path: "/views/seasons", params: { title: "tv:1399" } } });
+  assert.equal(seasons.icon, "plus");
+  const open = cardAction({ kind: "view", id: "open", label: "Plus d'infos", style: "secondary", presentation: "sheet",
+    view: { path: "/views/title", params: { title: "tv:1399" } } });
+  assert.equal(open.icon, null);
 });
