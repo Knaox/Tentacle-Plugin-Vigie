@@ -15236,7 +15236,7 @@ function readPreset(value2) {
       return base;
   }
 }
-var ids = (value2, max = 30) => typeof value2 === "string" ? value2.split(",").map(Number).filter((n) => Number.isInteger(n) && n >= 0).slice(0, max) : null;
+var ids = (value2, max = 30) => typeof value2 === "string" ? value2.split(",").filter((part) => part.trim() !== "").map(Number).filter((n) => Number.isInteger(n) && n >= 0).slice(0, max) : null;
 var year = (value2) => {
   if (value2 === void 0) return void 0;
   const n = Number(value2);
@@ -16336,6 +16336,83 @@ function sourceRanges(from, to, a, b) {
   return ranges;
 }
 
+// src/utils/as-media.ts
+var REQUEST_TO_MEDIA = {
+  queued: 2,
+  processing: 2,
+  sent_to_seer: 2,
+  retry_pending: 2,
+  approved: 3,
+  unavailable: 3,
+  downloading: 3,
+  partially_available: 4,
+  available: 5
+};
+function calendarAsMedia(item) {
+  const movie = item.mediaType === "movie";
+  const status = item.requestStatus ? REQUEST_TO_MEDIA[item.requestStatus] : void 0;
+  return {
+    ...status !== void 0 ? { mediaInfo: { status } } : {},
+    id: item.tmdbId,
+    mediaType: item.mediaType,
+    ...movie ? { title: item.title, releaseDate: item.date } : { name: item.title, firstAirDate: item.date },
+    posterPath: item.posterPath ?? void 0,
+    backdropPath: item.backdropPath ?? void 0,
+    overview: item.overview ?? void 0
+  };
+}
+
+// src/hub/marks-merge.ts
+var LIBRARY = 1;
+var WATCHED = 2;
+var WATCHLIST = 4;
+var LIKED = 8;
+var PENDING = 16;
+function toMarks(bits, score2) {
+  return {
+    library: (bits & LIBRARY) !== 0,
+    watched: (bits & WATCHED) !== 0,
+    watchlist: (bits & WATCHLIST) !== 0,
+    liked: (bits & LIKED) !== 0,
+    score: score2 >= 1 && score2 <= 10 ? score2 : null,
+    pending: (bits & PENDING) !== 0
+  };
+}
+
+// server/views/sources/title-context.ts
+function emptyTitleContext() {
+  return { statusOf: (item) => stateFromMedia(item.mediaInfo), marksOf: () => null, gapsOf: () => null, maskedAllowed: false, specialSeasons: false, isAdmin: false };
+}
+function buildTitleContext(requests, progress2, marks, gaps, config) {
+  const live = new Map(progress2.map((p) => [p.id, p]));
+  const mine = /* @__PURE__ */ new Map();
+  for (const request of requests?.results ?? []) {
+    const key = `${request.mediaType}:${request.tmdbId}`;
+    const status = stateFromRequest(request, live.get(request.id));
+    mine.set(key, strongest(mine.get(key) ?? null, status));
+  }
+  const marksByKey = new Map(marks.map(([type, id, bits, score2]) => [`${type}:${id}`, toMarks(bits, score2)]));
+  return {
+    statusOf: (item) => mergeStatus(stateFromMedia(item.mediaInfo), mine.get(`${item.mediaType}:${item.id}`)),
+    marksOf: (key) => marksByKey.get(key) ?? null,
+    gapsOf: (tmdbId) => gaps[String(tmdbId)] ?? null,
+    maskedAllowed: config?.maskedRequests === true,
+    specialSeasons: config?.specialSeasons === true,
+    isAdmin: config?.isAdmin === true
+  };
+}
+async function loadTitleContext(fetch2) {
+  const [requests, progress2, marks, gaps, config] = await Promise.all([
+    fetch2.get("/requests", { page: "1", limit: "100" }),
+    fetch2.get("/requests/progress"),
+    // Après un geste de l'app, la bibliothèque du compte se relit chez Jellyfin (`/marks?fresh=1`).
+    fetch2.get("/marks", fetch2.fresh ? { fresh: "1" } : void 0),
+    fetch2.get("/series/gaps"),
+    fetch2.get("/config")
+  ]);
+  return buildTitleContext(requests, progress2?.items ?? [], marks?.items ?? [], gaps?.items ?? {}, config);
+}
+
 // server/views/models/discover-strips.ts
 var MAX_TILES = 14;
 var tab = (id, label, params) => ({ kind: "view", id, label, style: "plain", presentation: "push", view: { path: "/views/hub", params } });
@@ -16392,7 +16469,7 @@ var KIND_KEY2 = {
   episode: "releasesKindEpisode",
   premiere: "releasesKindPremiere"
 };
-function weekStrip(mine, global, ctx, t) {
+function weekStrip(mine, global, ctx, t, titles2 = emptyTitleContext()) {
   const from = todayOf(ctx);
   const own = onePerTitle(mine);
   const items = own.length > 0 ? own : onePerTitle(
@@ -16406,13 +16483,23 @@ function weekStrip(mine, global, ctx, t) {
     cards: items.slice(0, MAX_TILES).map((item) => {
       const what = item.kind === "episode" ? episodeLabel(item.seasonNumber, item.episodeNumber) : t(KIND_KEY2[item.kind]);
       const day = shortDayLabel(item.date, ctx, t);
+      const status = calendarStatus(item);
+      const poster = posterCard({
+        item: calendarAsMedia(item),
+        status,
+        marks: titles2.marksOf(`${item.mediaType}:${item.tmdbId}`),
+        caption: null,
+        maskedAllowed: titles2.maskedAllowed,
+        quickRequest: false
+      }, ctx.platform, t);
       return {
         key: item.id,
         name: item.title || t("untitled"),
         imageUrl: tmdbImage(item.posterPath, "w342"),
         ribbon: what ? `${day} \xB7 ${what}` : day,
-        state: stateBadge(calendarStatus(item), ctx.platform, t),
-        open: openTitleSheet({ mediaType: item.mediaType, tmdbId: item.tmdbId }, item.title)
+        state: stateBadge(status, ctx.platform, t),
+        open: openTitleSheet({ mediaType: item.mediaType, tmdbId: item.tmdbId }, item.title),
+        poster
       };
     })
   };
@@ -16457,7 +16544,7 @@ async function loadDiscoverData(fetch2, titles2, ctx, t) {
   return {
     rails: Object.fromEntries(RAILS.map((id, i) => [id, results(rails[i])])),
     requests: requests ? requestsStrip(list, byId, titles2.gapsOf, countByGroup(requests.stats?.byStatus).active, ctx, t) : null,
-    week: weekStrip(own, applyLocalDays(global?.items ?? [], ctx.timeZone), ctx, t),
+    week: weekStrip(own, applyLocalDays(global?.items ?? [], ctx.timeZone), ctx, t, titles2),
     providers: providers?.results ?? []
   };
 }
@@ -16684,54 +16771,6 @@ function selfFetch(app, origin) {
   };
 }
 
-// src/hub/marks-merge.ts
-var LIBRARY = 1;
-var WATCHED = 2;
-var WATCHLIST = 4;
-var LIKED = 8;
-var PENDING = 16;
-function toMarks(bits, score2) {
-  return {
-    library: (bits & LIBRARY) !== 0,
-    watched: (bits & WATCHED) !== 0,
-    watchlist: (bits & WATCHLIST) !== 0,
-    liked: (bits & LIKED) !== 0,
-    score: score2 >= 1 && score2 <= 10 ? score2 : null,
-    pending: (bits & PENDING) !== 0
-  };
-}
-
-// server/views/sources/title-context.ts
-function buildTitleContext(requests, progress2, marks, gaps, config) {
-  const live = new Map(progress2.map((p) => [p.id, p]));
-  const mine = /* @__PURE__ */ new Map();
-  for (const request of requests?.results ?? []) {
-    const key = `${request.mediaType}:${request.tmdbId}`;
-    const status = stateFromRequest(request, live.get(request.id));
-    mine.set(key, strongest(mine.get(key) ?? null, status));
-  }
-  const marksByKey = new Map(marks.map(([type, id, bits, score2]) => [`${type}:${id}`, toMarks(bits, score2)]));
-  return {
-    statusOf: (item) => mergeStatus(stateFromMedia(item.mediaInfo), mine.get(`${item.mediaType}:${item.id}`)),
-    marksOf: (key) => marksByKey.get(key) ?? null,
-    gapsOf: (tmdbId) => gaps[String(tmdbId)] ?? null,
-    maskedAllowed: config?.maskedRequests === true,
-    specialSeasons: config?.specialSeasons === true,
-    isAdmin: config?.isAdmin === true
-  };
-}
-async function loadTitleContext(fetch2) {
-  const [requests, progress2, marks, gaps, config] = await Promise.all([
-    fetch2.get("/requests", { page: "1", limit: "100" }),
-    fetch2.get("/requests/progress"),
-    // Après un geste de l'app, la bibliothèque du compte se relit chez Jellyfin (`/marks?fresh=1`).
-    fetch2.get("/marks", fetch2.fresh ? { fresh: "1" } : void 0),
-    fetch2.get("/series/gaps"),
-    fetch2.get("/config")
-  ]);
-  return buildTitleContext(requests, progress2?.items ?? [], marks?.items ?? [], gaps?.items ?? {}, config);
-}
-
 // server/views/contract/viewContract.ts
 var VIEW_CONTRACT = 1;
 var VIEW_RESERVED_PARAMS = ["lang", "client", "tz", "screen", "contract", "origin", "fresh"];
@@ -16877,7 +16916,8 @@ function empty(e) {
 // server/views/schema/cards-doc.ts
 function cardAction(a) {
   const request = a.kind === "call" && a.id === "request";
-  return { ...action(a, request ? "request" : null), icon: request ? "plus" : null };
+  const plus = request || a.kind === "view" && a.id === "seasons";
+  return { ...action(a, request ? "request" : null), icon: plus ? "plus" : null };
 }
 function gridItem(card) {
   return {
@@ -17230,20 +17270,9 @@ function discoverNodes(sections) {
       }
       case "week": {
         const items = s.strip.cards.map((card) => ({
-          id: card.key,
-          title: card.name,
+          ...gridItem(card.poster),
           subtitle: card.ribbon,
-          image: image(card.imageUrl, card.name),
-          badges: [stateBadge2(card.state, true)].filter((b) => b !== null),
-          band: null,
-          lines: [],
-          logos: [],
-          progress: null,
-          rating: null,
-          subject: card.open.kind === "view" ? card.open.view.params?.title ?? null : null,
-          open: action(card.open),
-          primary: null,
-          actions: []
+          lines: card.poster.masked ? [card.poster.masked] : []
         }));
         return section(s.strip.title, s.strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(s.strip.seeAll) }], "calendar");
       }
@@ -17706,6 +17735,7 @@ function seasonsDocument(pick, more, state2) {
 function titleDocument(h, b, pick, state2) {
   const meta = [h.rating ? `\u2605 ${h.rating.value} (${h.rating.votes})` : "", h.certification ?? "", ...h.genres].filter(Boolean);
   const badges = [stateBadge2(h.state), h.channel ? { label: h.channel, tone: "neutral", icon: "play" } : null].filter((x) => x !== null);
+  const request = h.request ? [{ ...action(h.request.submit, "request"), icon: "plus" }] : [];
   const body = [{
     kind: "header",
     eyebrow: h.eyebrow || null,
@@ -17719,18 +17749,8 @@ function titleDocument(h, b, pick, state2) {
     logos: h.providers.map((p) => ({ label: p.name, image: image(p.logoUrl, p.name) })),
     subject: titleKey2(h.title),
     open: null,
-    actions: h.actions.map((a) => action(a)).slice(0, 6)
+    actions: [...request, ...h.actions.map((a) => a.id === "seasons" ? { ...action(a), icon: "plus" } : action(a))].slice(0, 6)
   }];
-  if (h.request) {
-    body.push({
-      kind: "form",
-      id: "request",
-      fields: h.request.fields.map(field),
-      secondary: [],
-      submit: { ...action(h.request.submit), do: callDo("POST", "/requests", h.request.submit.body, "request") }
-    });
-    if (h.request.hint) body.push({ kind: "text", text: h.request.hint, style: "caption", tone: "neutral", clamp: null });
-  }
   if (h.closedNote) body.push({ kind: "notice", tone: "neutral", title: null, text: h.closedNote, actions: [] });
   const main = [];
   if (b.synopsis) main.push(section2(b.synopsis.title, [
@@ -18183,7 +18203,6 @@ function titleHeader(input, ctx, t) {
     providersTitle: t("availableOn"),
     actions,
     request: movieFree ? {
-      fields: usable.length > 0 ? [{ kind: "select", key: "profileId", label: t("profileLabel"), value: null, options: usable.map((p) => ({ value: p.id, label: p.name })) }] : [],
       submit: {
         kind: "call",
         id: "request",
@@ -18200,11 +18219,28 @@ function titleHeader(input, ctx, t) {
           overview: detail.overview ?? null,
           year: (movie?.releaseDate ?? "").slice(0, 4)
         },
+        confirm: requestConfirm(name, usable, obtainable, t),
         feedback: { success: t("requestAdded"), error: t("requestError") }
-      },
-      hint: obtainable ? null : t("availRequestAnywayHint")
+      }
     } : null,
     closedNote: closed ? t("maskedRequestClosed") : null
+  };
+}
+function requestConfirm(name, usable, obtainable, t) {
+  const choose = usable.length >= 2;
+  if (!choose && obtainable) return void 0;
+  const fields = choose ? [{
+    kind: "select",
+    key: "profileId",
+    label: t("profileLabel"),
+    value: "",
+    options: [{ value: "", label: t("profileDefaultChoice") }, ...usable.map((p) => ({ value: p.id, label: p.name }))]
+  }] : [];
+  return {
+    title: t("requestTitle", { title: name }),
+    message: obtainable ? null : t("availRequestAnywayHint"),
+    fields,
+    submit: { label: t(obtainable ? "request" : "availRequestAnyway"), tone: "primary" }
   };
 }
 
@@ -18444,6 +18480,7 @@ function registerActRoute(app, db) {
       const raw = request.body && typeof request.body === "object" ? request.body : {};
       const op = isOp(raw[FEEDBACK_KEY]) ? raw[FEEDBACK_KEY] : null;
       const forwarded = Object.fromEntries(Object.entries(raw).filter(([k]) => k !== FEEDBACK_KEY));
+      if (forwarded.profileId === "") forwarded.profileId = null;
       if (Array.isArray(forwarded.seasons)) forwarded.seasons = forwarded.seasons.map(Number).filter((n) => Number.isInteger(n) && n >= 0);
       if (op === "saveUser" && typeof forwarded.limitMode === "string") {
         const mode = forwarded.limitMode === "unlimited" || forwarded.limitMode === "custom" ? forwarded.limitMode : "default";
