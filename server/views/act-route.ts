@@ -82,6 +82,8 @@ export function registerActRoute(app: FastifyInstance, db: VigieDb): void {
       const op = isOp(raw[FEEDBACK_KEY]) ? raw[FEEDBACK_KEY] : null;
       const forwarded = Object.fromEntries(Object.entries(raw).filter(([k]) => k !== FEEDBACK_KEY));
       // Un multi-choix rend des chaînes (contrat) : les routes de Vigie attendent des numéros de saison.
+      // « Qualité par défaut » d'un sélecteur (valeur vide) : aucun profil, celui du serveur.
+      if (forwarded.profileId === "") forwarded.profileId = null;
       if (Array.isArray(forwarded.seasons)) forwarded.seasons = forwarded.seasons.map(Number).filter((n) => Number.isInteger(n) && n >= 0);
       // La feuille d'un compte : mode + valeur → la limite enregistrée (`dailyLimitFor`, partagée avec le bundle).
       if (op === "saveUser" && typeof forwarded.limitMode === "string") {

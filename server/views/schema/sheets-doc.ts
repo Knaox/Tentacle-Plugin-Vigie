@@ -59,16 +59,14 @@ export function titleDocument(h: TitleHeaderModel, b: TitleBodyModel, pick: Seas
   // `TitleHeader` : la méta en SURTITRE, puis la note et les genres ; l'état et le canal en pastilles à icône.
   const meta = [h.rating ? `★ ${h.rating.value} (${h.rating.votes})` : "", h.certification ?? "", ...h.genres].filter(Boolean);
   const badges = [stateBadge(h.state), h.channel ? { label: h.channel, tone: "neutral" as const, icon: "play" as const } : null].filter((x): x is NonNullable<typeof x> => x !== null);
+  // « + Demander » : le geste PRINCIPAL d'un film libre, EN TÊTE des actions de l'en-tête (`DetailActions`) —
+  // plus un formulaire détaché sous l'en-tête. Sa feuille (profil, film pas encore sorti) vient du modèle.
+  const request: ViewAction[] = h.request ? [{ ...action(h.request.submit, "request"), icon: "plus" }] : [];
   const body: ViewNode[] = [{
     kind: "header", eyebrow: h.eyebrow || null, title: h.name, subtitle: h.originalName, image: image(h.posterUrl, h.name), backdrop: image(h.backdropUrl, h.name),
     meta, text: h.gaps, badges, logos: h.providers.map((p) => ({ label: p.name, image: image(p.logoUrl, p.name) })),
-    subject: titleKey(h.title), open: null, actions: h.actions.map((a) => action(a)).slice(0, 6),
+    subject: titleKey(h.title), open: null, actions: [...request, ...h.actions.map((a) => a.id === "seasons" ? { ...action(a), icon: "plus" as const } : action(a))].slice(0, 6),
   }];
-  if (h.request) {
-    body.push({ kind: "form", id: "request", fields: h.request.fields.map(field), secondary: [],
-      submit: { ...action(h.request.submit), do: callDo("POST", "/requests", h.request.submit.body, "request") } });
-    if (h.request.hint) body.push({ kind: "text", text: h.request.hint, style: "caption", tone: "neutral", clamp: null });
-  }
   if (h.closedNote) body.push({ kind: "notice", tone: "neutral", title: null, text: h.closedNote, actions: [] });
   // `TitleSheet` : DEUX colonnes — à gauche le synopsis, le prochain épisode, les saisons, la distribution ; à droite,
   // en panneaux, les sorties et la fiche (`columns.aside`) ; puis la saga et les similaires sur toute la largeur.

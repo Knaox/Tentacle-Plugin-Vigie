@@ -39,10 +39,26 @@ test("un film libre se demande ; rien de sorti : « Demander quand même »", ()
   assert.equal(header().request?.submit.label, t("request"));
   const later = header({ verdict: verdict({ obtainable: false }) });
   assert.equal(later.request?.submit.label, t("availRequestAnyway"));
-  assert.equal(later.request?.hint, t("availRequestAnywayHint"));
+  // Pas encore sorti : la feuille dit pourquoi, et rien d'autre (pas de profil à choisir).
+  assert.equal(later.request?.submit.confirm?.message, t("availRequestAnywayHint"));
+  assert.equal(later.request?.submit.confirm?.fields.length, 0);
   assert.equal(header({ status: { state: "requested", percent: null } }).request, null);
   assert.equal(header({ detail: movie({ mediaInfo: { status: 5 } }) }).actions[0].id, "watch");
   assert.equal(header({ detail: movie({ mediaInfo: { status: 6 } }) }).closedNote, t("maskedRequestClosed"));
+});
+
+test("la demande d'un film : un clic, sauf s'il y a un profil à choisir", () => {
+  const one = [{ id: "hd", name: "HD", targetMediaType: "movie" as const }];
+  const two = [...one, { id: "uhd", name: "4K", targetMediaType: "movie" as const }];
+  assert.equal(header({ profiles: [] }).request?.submit.confirm, undefined);
+  assert.equal(header({ profiles: one }).request?.submit.confirm, undefined);
+  const sheet = header({ profiles: two }).request?.submit.confirm;
+  assert.equal(sheet?.title, t("requestTitle", { title: "Matrix" }));
+  assert.equal(sheet?.message, null);
+  // « Qualité par défaut » d'abord, choisie : sans y toucher, la demande part comme en un clic.
+  const field = sheet?.fields[0];
+  assert.ok(field?.kind === "select" && field.value === "" && field.options[0].label === t("profileDefaultChoice"));
+  assert.deepEqual(field?.kind === "select" ? field.options.map((o) => o.value) : [], ["", "hd", "uhd"]);
 });
 
 test("le canal : la date sans l'année de l'an en cours, tu quand le titre est là", () => {

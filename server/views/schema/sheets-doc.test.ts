@@ -38,14 +38,24 @@ test("la fiche d'une série : servie puis relue = construite", () => {
   assert.ok(form?.kind === "form" && form.fields.some((f) => f.key === "seasons" && f.options.filter((o) => !o.disabled).length === 1));
 });
 
-test("un film libre : son formulaire de demande", () => {
+test("un film libre : « Demander » en TÊTE des actions de l'en-tête, plus de formulaire détaché", () => {
   const movie = { id: 603, title: "Matrix", overview: "Neo.", releaseDate: "1999-03-31", runtime: 136, posterPath: "/m.jpg" } as SeerrMovieDetail;
   const header = titleHeader({ title: { mediaType: "movie", tmdbId: 603 }, detail: movie, status: null, verdict: null,
     profiles: [{ id: "q", name: "1080p", targetMediaType: "movie" }], maskedAllowed: false, freeSeasons: 0, hasTrailer: true }, ctx, t);
   const body = titleBody({ detail: movie, mediaType: "movie", verdict: null, episodes: null, locks: new Map(), collection: [], similar: [] }, emptyTitleContext(), ctx, t);
   const d = titleDocument(header, body, null, { title: "movie:603" });
   assert.deepEqual(readBack(d), plainSpaces(d));
-  assert.ok(d.body.some((n) => n.kind === "form" && n.id === "request"));
+  assert.ok(!d.body.some((n) => n.kind === "form"));
+  const head = d.body[0];
+  assert.ok(head.kind === "header");
+  const first = head.kind === "header" ? head.actions[0] : null;
+  assert.equal(first?.id, "request");
+  assert.equal(first?.tone, "primary");
+  assert.equal(first?.icon, "plus");
+  assert.ok(first?.do.kind === "call" && first.do.path === "/views/act/requests" && first.do.body.vigieOp === "request");
+  // Un seul profil : rien à choisir, un clic suffit.
+  assert.equal(first?.confirm, null);
+  assert.equal(head.kind === "header" ? head.actions[1].id : null, "trailer");
 });
 
 test("saisons, personne, titre caché : servis puis relus = construits", () => {

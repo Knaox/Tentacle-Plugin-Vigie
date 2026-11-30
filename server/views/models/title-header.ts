@@ -20,7 +20,7 @@ import { pickWatchProviders } from "../../../src/utils/watch-providers";
 import { profilesFor } from "../../../src/utils/profiles-for";
 import { regionForLanguage } from "../../../src/utils/region";
 import { tmdbImage } from "../format";
-import type { ActionModel, FieldModel, StateBadgeModel, TitleRef } from "../model";
+import type { ActionModel, ConfirmModel, FieldModel, StateBadgeModel, TitleRef } from "../model";
 import type { Translate } from "../text";
 import type { ViewContext } from "../view-context";
 import type { TitleStatus } from "../../../src/utils/title-state";
@@ -44,8 +44,12 @@ export interface TitleHeaderModel {
   /** « Disponible sur » : le panneau des plateformes de la colonne de côté. */
   providersTitle: string;
   actions: ActionModel[];
-  /** Le film à demander : son profil, puis le geste ; `null` s'il n'est pas libre. */
-  request: { fields: FieldModel[]; submit: Extract<ActionModel, { kind: "call" }> & { feedback: { success: string; error: string } }; hint: string | null } | null;
+  /**
+   * Le film à demander : le geste PRINCIPAL de l'en-tête (« Demander », en tête des actions, comme
+   * `DetailActions`), `null` s'il n'est pas libre. Sa confirmation n'existe que si elle sert : un
+   * profil à choisir (deux au moins), ou un film pas encore sorti (« Demander quand même » et pourquoi).
+   */
+  request: { submit: Extract<ActionModel, { kind: "call" }> & { feedback: { success: string; error: string } } } | null;
   /** Masqué et l'administrateur ne le laisse pas demander. */
   closedNote: string | null;
 }
@@ -114,13 +118,26 @@ export function titleHeader(input: HeaderInput, ctx: ViewContext, t: Translate):
     providersTitle: t("availableOn"),
     actions,
     request: movieFree ? {
-      fields: usable.length > 0 ? [{ kind: "select", key: "profileId", label: t("profileLabel"), value: null, options: usable.map((p) => ({ value: p.id, label: p.name })) }] : [],
       submit: { kind: "call", id: "request", label: t(obtainable ? "request" : "availRequestAnyway"), style: "primary", method: "POST", path: "/requests",
         body: { mediaType: "movie", tmdbId: title.tmdbId, title: name, posterPath: detail.posterPath ?? null,
           backdropPath: detail.backdropPath ?? null, overview: detail.overview ?? null, year: (movie?.releaseDate ?? "").slice(0, 4) },
+        confirm: requestConfirm(name, usable, obtainable, t),
         feedback: { success: t("requestAdded"), error: t("requestError") } },
-      hint: obtainable ? null : t("availRequestAnywayHint"),
     } : null,
     closedNote: closed ? t("maskedRequestClosed") : null,
   };
+}
+
+/**
+ * La feuille de la demande d'un film, seulement quand elle sert : le profil (« Qualité par défaut »
+ * d'abord, comme le sélecteur de `DetailActions`) s'il y a un choix, et l'avertissement d'un film pas
+ * encore sorti. Sinon `undefined` : un clic, et c'est demandé.
+ */
+export function requestConfirm(name: string, usable: readonly SeerProfile[], obtainable: boolean, t: Translate): ConfirmModel | undefined {
+  const choose = usable.length >= 2;
+  if (!choose && obtainable) return undefined;
+  const fields: FieldModel[] = choose ? [{ kind: "select", key: "profileId", label: t("profileLabel"), value: "",
+    options: [{ value: "", label: t("profileDefaultChoice") }, ...usable.map((p) => ({ value: p.id, label: p.name }))] }] : [];
+  return { title: t("requestTitle", { title: name }), message: obtainable ? null : t("availRequestAnywayHint"), fields,
+    submit: { label: t(obtainable ? "request" : "availRequestAnyway"), tone: "primary" } };
 }
