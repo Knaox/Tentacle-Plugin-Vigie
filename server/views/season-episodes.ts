@@ -3,60 +3,73 @@
 /* ------------------------------------------------------------------ */
 
 /*
- * Portage d'`EpisodeList` (l'accordéon de la fiche, chargé au dépliage) en
- * feuille : numéro, nom (« Épisode 4 » si TMDB n'en a pas), date et heure
- * LOCALES (Sonarr d'abord), « Dans 3 jours » pour ce qui vient, et l'état de
- * l'épisode lui-même (`episodeStatus`, partagé).
+ * La feuille d'une saison (ouverte d'une ligne de saison) et la saison
+ * OUVERTE dans la fiche (M-16) se lisent pareil : les épisodes de TMDB (par
+ * le relais Jellyseerr), l'état de chaque épisode (Sonarr), l'heure de
+ * diffusion (Sonarr) — puis les lignes de `episode-rows`.
  */
 
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { SeerrTvDetail } from "../../src/api/types";
 import type { SeriesEpisodeStates } from "../../src/api/types-releases";
-import { episodeStatus } from "../../src/utils/season-status";
+import { numberingMatches } from "../../src/utils/season-status";
 import { VIEW_CONTRACT } from "./contract/viewContract";
-import type { ViewDocument, ViewListItem } from "./contract/viewContractNodes";
-import { airTimeOf, localDayFromUtc, todayOf } from "./format";
-import { shortDate } from "./models/channel";
+import type { ViewDocument } from "./contract/viewContractNodes";
+import { episodeRows, type EpisodeRowModel, type SeasonEpisode, type SeasonEpisodesModel } from "./models/episode-rows";
 import { seasonName } from "./models/season-pick";
-import { stateBadge } from "./models/state-badge";
+import type { TitleBodyModel } from "./models/title-body";
 import { titleParam } from "./params";
-import { image, stateBadge as badge } from "./schema/build";
+import { episodeList } from "./schema/sheets-doc";
 import { toWire } from "./schema/wire";
-import { selfFetch } from "./sources/self-fetch";
+import { selfFetch, type SelfFetch } from "./sources/self-fetch";
 import { translator, type Translate } from "./text";
 import type { ViewContext } from "./view-context";
 
-export interface SeasonEpisode { episodeNumber: number; name?: string; airDate?: string; stillPath?: string }
+export type { SeasonEpisode } from "./models/episode-rows";
 
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+/** Au plus autant d'épisodes par saison (un animé en une saison de 1 000 épisodes reste lisible). */
+const MAX_EPISODES = 200;
+
+interface SeasonRead { name?: string; episodes: SeasonEpisode[]; states: SeriesEpisodeStates | null; times: Record<string, string> }
+
+async function readSeason(fetch: SelfFetch, tmdbId: number, season: number, lang: string,
+  states?: SeriesEpisodeStates | null): Promise<SeasonRead> {
+  const [detail, read, times] = await Promise.all([
+    fetch.get<{ name?: string; episodes?: SeasonEpisode[] }>(`/seerr/api/v1/tv/${tmdbId}/season/${season}`, { language: lang, _lang: lang }),
+    states !== undefined ? Promise.resolve(states) : fetch.get<SeriesEpisodeStates>("/episodes/states", { tmdbId: String(tmdbId) }),
+    fetch.get<{ times?: Record<string, string> }>("/calendar/airtimes", { tmdbId: String(tmdbId) }),
+  ]);
+  return { name: detail?.name, episodes: (detail?.episodes ?? []).slice(0, MAX_EPISODES), states: read, times: times?.times ?? {} };
+}
+
+const runtimeOf = (detail: SeerrTvDetail | null): number | null =>
+  ((detail as { episodeRunTime?: number[] } | null)?.episodeRunTime ?? []).find((n) => n > 0) ?? null;
+
+/** La saison ouverte dans la fiche ; `null` si TMDB ne dit rien d'elle. */
+export async function loadSeasonEpisodes(
+  fetch: SelfFetch, tmdbId: number, season: number, detail: SeerrTvDetail, states: SeriesEpisodeStates | null,
+  locks: ReadonlyMap<number, number>, seasons: NonNullable<TitleBodyModel["seasons"]>, ctx: ViewContext, t: Translate,
+): Promise<SeasonEpisodesModel | null> {
+  const read = await readSeason(fetch, tmdbId, season, ctx.lang, states);
+  if (read.episodes.length === 0) return null;
+  const regular = (detail.seasons ?? []).filter((s) => s.seasonNumber > 0).length;
+  const rows = episodeRows({ season, episodes: read.episodes, states: read.states, airTimes: read.times, lock: locks.get(season),
+    same: numberingMatches(read.states ?? undefined, regular), runtime: runtimeOf(detail) }, ctx, t);
+  const line = seasons.items.find((s) => s.number === season);
+  // « 10 épisodes · 2011 · Disponible en partie » : l'état de la saison en MOTS (sa pastille n'en garde que le court).
+  const detailLine = [line?.detail ?? t("episodeCount", { count: rows.length }), line?.state?.label].filter(Boolean).join(" · ");
+  return { selected: season, detail: detailLine, rows };
 }
 
 export function seasonEpisodesDocument(
-  tmdbId: number, season: number, name: string | undefined, episodes: readonly SeasonEpisode[],
-  states: SeriesEpisodeStates | null, airTimes: Readonly<Record<string, string>>, ctx: ViewContext, t: Translate,
+  tmdbId: number, season: number, name: string | undefined, rows: readonly EpisodeRowModel[], t: Translate,
 ): ViewDocument {
-  const today = todayOf(ctx);
-  const items = episodes.map((ep): ViewListItem => {
-    const at = airTimes[`S${season}E${ep.episodeNumber}`] ?? null;
-    // Le jour LOCAL de la diffusion quand Sonarr donne l'heure, sinon la date de la chaîne.
-    const day = localDayFromUtc(at, ctx.timeZone) ?? ep.airDate ?? null;
-    const time = airTimeOf(at, ctx);
-    const date = day ? (time ? t("episodeAirTime", { date: shortDate(day, ctx), time }) : shortDate(day, ctx)) : t("dateTba");
-    const until = day ? daysBetween(today, day) : -1;
-    const soon = until < 0 ? null : until === 0 ? t("airsToday") : until === 1 ? t("airsTomorrow") : t("airsInDays", { count: until });
-    const status = badge(stateBadge(episodeStatus(states ?? undefined, season, ep.episodeNumber, ep.airDate), ctx.platform, t));
-    return {
-      id: `e${ep.episodeNumber}`, title: `${ep.episodeNumber}. ${ep.name || t("episodeFallback", { number: ep.episodeNumber })}`,
-      subtitle: date, text: null, image: image(ep.stillPath ? `https://image.tmdb.org/t/p/w300${ep.stillPath}` : null, null), icon: null,
-      badges: [status, soon && !status ? { label: soon, tone: "info" as const } : null].filter((b): b is NonNullable<typeof b> => b !== null),
-      meta: [], logos: [], progress: null, subject: null, open: null, primary: null, actions: [], controls: [], detail: [],
-    };
-  });
   return {
-    contract: VIEW_CONTRACT, open: null, title: seasonName(name, season, t), subtitle: t("episodeCount", { count: episodes.length }),
-    state: { title: `tv:${tmdbId}`, season: String(season) }, refreshMs: items.some((i) => i.badges.some((b) => b.tone === "info")) ? 20_000 : null,
-    toolbar: [], body: [{ kind: "list", thumb: "square", total: items.length, items, more: null, select: null,
-      empty: { icon: null, title: t("noEpisodeDates"), text: null, action: null } }],
+    contract: VIEW_CONTRACT, open: null, title: seasonName(name, season, t), subtitle: t("episodeCount", { count: rows.length }),
+    state: { title: `tv:${tmdbId}`, season: String(season) },
+    // Ce qui vient bientôt ou descend se relit plus vite.
+    refreshMs: rows.some((r) => r.soon || r.state?.state === "downloading") ? 20_000 : null,
+    toolbar: [], body: [episodeList(rows, t("noEpisodeDates"))],
   };
 }
 
@@ -65,12 +78,15 @@ export async function seasonView(app: FastifyInstance, request: FastifyRequest, 
   const title = titleParam(query.title);
   const season = Number(query.season);
   const t = translator(ctx.lang);
-  if (!title || title.mediaType !== "tv" || !Number.isInteger(season) || season < 0 || season > 200) return toWire(seasonEpisodesDocument(0, 0, undefined, [], null, {}, ctx, t));
+  if (!title || title.mediaType !== "tv" || !Number.isInteger(season) || season < 0 || season > 200) return toWire(seasonEpisodesDocument(0, 0, undefined, [], t));
   const fetch = selfFetch(app, request);
-  const [detail, states, times] = await Promise.all([
-    fetch.get<{ name?: string; episodes?: SeasonEpisode[] }>(`/seerr/api/v1/tv/${title.tmdbId}/season/${season}`, { language: ctx.lang, _lang: ctx.lang }),
-    fetch.get<SeriesEpisodeStates>("/episodes/states", { tmdbId: String(title.tmdbId) }),
-    fetch.get<{ times?: Record<string, string> }>("/calendar/airtimes", { tmdbId: String(title.tmdbId) }),
+  const [read, show] = await Promise.all([
+    readSeason(fetch, title.tmdbId, season, ctx.lang),
+    fetch.get<SeerrTvDetail>(`/seerr/api/v1/tv/${title.tmdbId}`, { language: ctx.lang, _lang: ctx.lang }),
   ]);
-  return toWire(seasonEpisodesDocument(title.tmdbId, season, detail?.name, (detail?.episodes ?? []).slice(0, 200), states, times?.times ?? {}, ctx, t));
+  const regular = (show?.seasons ?? []).filter((s) => s.seasonNumber > 0).length;
+  const rows = episodeRows({ season, episodes: read.episodes, states: read.states, airTimes: read.times,
+    lock: show?.mediaInfo?.seasons?.find((s) => s.seasonNumber === season)?.status,
+    same: numberingMatches(read.states ?? undefined, regular), runtime: runtimeOf(show) }, ctx, t);
+  return toWire(seasonEpisodesDocument(title.tmdbId, season, read.name, rows, t));
 }

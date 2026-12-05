@@ -78,3 +78,31 @@ test("« Choisir les saisons » porte le « + » de « Demander », partout où 
     view: { path: "/views/title", params: { title: "tv:1399" } } });
   assert.equal(open.icon, null);
 });
+
+test("M-16 : la fiche en pleine largeur — saisons en pastilles, épisodes de la saison ouverte, gestes du compte", () => {
+  const header = titleHeader({ title: { mediaType: "tv", tmdbId: 1399 }, detail: tv, status: { state: "partial", percent: null }, verdict: null,
+    profiles: [], maskedAllowed: false, freeSeasons: 1, hasTrailer: true,
+    marks: { library: true, watched: false, watchlist: true, pending: false, liked: false, score: 8 } as never }, ctx, t);
+  const body = titleBody({ detail: tv, mediaType: "tv", verdict: null, episodes: null, locks: new Map([[1, 5]]), collection: [], similar: [] }, emptyTitleContext(), ctx, t);
+  const episodes = { selected: 1, detail: "10 épisodes · 2011", rows: [
+    { number: 1, title: "1. Winter", subtitle: "17 avr. · 58 min", overview: "Ned.", stillUrl: "https://image.tmdb.org/t/p/w300/e.jpg",
+      state: { state: "available" as const, label: "Disponible", percent: null }, soon: null },
+  ] };
+  const d = titleDocument(header, body, null, { title: "tv:1399", season: "1" }, episodes);
+  assert.deepEqual(readBack(d), plainSpaces(d));
+  // Plus de colonne de côté : rien ne coupe la distribution ni les similaires (capture 1 de Damien).
+  assert.ok(!d.body.some((n) => n.kind === "columns" && n.aside === true));
+  const seasons = d.body.find((n) => n.kind === "section" && n.title === t("seasonsTitle"));
+  assert.ok(seasons?.kind === "section");
+  const [tabs, , list] = seasons.kind === "section" ? seasons.children : [];
+  assert.ok(tabs?.kind === "tabs" && tabs.param === "season" && tabs.selected === "1" && tabs.tabs.length === 2);
+  assert.ok(list?.kind === "list" && list.thumb === "wide" && list.items[0].badges[0].icon === "check");
+  // Les bascules du compte, à la suite des gestes : signet plein (dans Ma liste), cœur vide, étoile pleine (noté).
+  const head = d.body[0];
+  const acts = head.kind === "header" ? head.actions : [];
+  const mark = (id: string) => acts.find((a) => a.id === id);
+  assert.ok(mark("watchlist")?.do.kind === "title" && mark("watchlist")?.pressed === true);
+  assert.equal(mark("watchlist")?.label, t("gestureRemoveFromWatchlist"));
+  assert.equal(mark("like")?.pressed, false);
+  assert.equal(mark("rate")?.pressed, true);
+});

@@ -118,4 +118,8 @@ export default {
   gapLongEpisodes: "Il manque des épisodes {{of}}",
   gapLongBoth: "Il manque {{what}}, et des épisodes {{of}}",
   gapAnd: " et ",
+  // L'état d'UN épisode dans la fiche (M-16, vague 4M) : ni là ni demandé, ou pas encore diffusé.
+  epMissing: "Manquant",
+  epNotAired: "Pas encore sorti",
+  episodeRuntime: "{{count}} min",
 } as const;

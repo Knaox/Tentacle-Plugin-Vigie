@@ -15,10 +15,12 @@ import type { SeerProfile, SeerrMovieDetail, SeerrPagedResponse, SeerrSearchResu
 import type { AvailabilityResponse, SeriesEpisodeStates } from "../../src/api/types-releases";
 import { regionForLanguage } from "../../src/utils/region";
 import { isAnimeTitle, seasonLocks } from "../../src/utils/season-locks";
+import { defaultSeason } from "./models/episode-rows";
 import { seasonPick } from "./models/season-pick";
 import { titleBody } from "./models/title-body";
 import { titleHeader } from "./models/title-header";
 import { text, titleParam } from "./params";
+import { loadSeasonEpisodes } from "./season-episodes";
 import { loadDetail } from "./seasons-route";
 import { selfFetch } from "./sources/self-fetch";
 import { loadTitleContext } from "./sources/title-context";
@@ -65,23 +67,34 @@ export async function titleView(app: FastifyInstance, request: FastifyRequest, c
   const alike = (similar?.results ?? []).map((s) => ({ ...s, mediaType: s.mediaType ?? title.mediaType }));
   // La sortie de la saga et des similaires (« En streaming · 2003 »), en un appel.
   const lit = await withChannels(fetch, titles, [...parts, ...alike], ctx, t);
+  const locks = seasonLocks(detail.mediaInfo, [...local, ...locked]);
+  const body = titleBody({
+    detail, mediaType: title.mediaType, verdict, episodes, locks,
+    collection: parts,
+    similar: alike,
+  }, lit, ctx, t);
+  // La saison ouverte (M-16) : celle que le client a choisie (`season`), sinon celle de la règle ; ses épisodes.
+  const raw = text(query.season, 4);
+  const asked = raw === "" ? Number.NaN : Number(raw);
+  const shown = !body.seasons ? null : body.seasons.items.some((s) => s.number === asked) ? asked
+    : defaultSeason(body.seasons.items, (detail as SeerrTvDetail).nextEpisodeToAir?.seasonNumber ?? null);
+  const seasonEpisodes = tv && shown !== null && body.seasons
+    ? await loadSeasonEpisodes(fetch, title.tmdbId, shown, detail as SeerrTvDetail, episodes, locks, body.seasons, ctx, t) : null;
   const model = {
       header: titleHeader({
         title, detail, status, verdict, profiles: profiles?.profiles ?? [], maskedAllowed: titles.maskedAllowed,
         freeSeasons: pick ? pick.seasons.filter((s) => s.free).length : 0,
         // La bande-annonce, l'hôte la cherche lui-même (catalogue du serveur, TMDB) : le geste est toujours offert.
         hasTrailer: true,
+        marks: titles.marksOf(`${title.mediaType}:${title.tmdbId}`),
       }, ctx, t),
-      body: titleBody({
-        detail, mediaType: title.mediaType, verdict, episodes,
-        locks: seasonLocks(detail.mediaInfo, [...local, ...locked]),
-        collection: parts,
-        similar: alike,
-      }, lit, ctx, t),
+      body,
       seasonsForm: pick,
+      episodes: seasonEpisodes,
   };
   if (query.format === "model") return { view: "title", model };
   const state: Record<string, string> = { title: `${title.mediaType}:${title.tmdbId}` };
   if (locked.length > 0) state.locked = locked.join(",");
-  return toWire(titleDocument(model.header, model.body, pick, state));
+  if (seasonEpisodes) state.season = String(seasonEpisodes.selected);
+  return toWire(titleDocument(model.header, model.body, pick, state, seasonEpisodes));
 }
