@@ -4,7 +4,7 @@ import type { CalendarItem } from "../../../src/api/types-releases";
 import { DEFAULT_RELEASES_FILTERS } from "../../../src/utils/calendar-filter";
 import { translator } from "../text";
 import type { ViewContext } from "../view-context";
-import { calendarPage, calendarWindow, mergeScopes, type CalendarParams } from "./calendar-page";
+import { calendarPage, calendarWindow, mergeScopes, msUntilLocalMidnight, refreshUntilMidnight, type CalendarParams } from "./calendar-page";
 import { readReleasesFilters } from "./calendar-filters";
 
 const ctx = (over: Partial<ViewContext> = {}): ViewContext => ({
@@ -83,4 +83,30 @@ test("la liste replie le passé et propose la suite", () => {
   assert.deepEqual(page.list!.days.map((d) => d.date), ["2026-11-20"]);
   assert.equal(page.list!.past?.params.past, "1");
   assert.equal(page.list!.more.params.days, "120");
+});
+
+test("aujourd'hui est toujours dit, l'agenda compris (M-15)", () => {
+  for (const layout of ["week", "month", "list"] as const) {
+    const page = calendarPage(params({ layout }), { personal: [], global: [], partial: false, providers: [] }, ctx(), t);
+    assert.equal(page.today, "2026-11-13");
+  }
+  // Le jour du CLIENT : à 23 h 30 UTC, Paris est déjà au lendemain.
+  const late = calendarPage(params(), { personal: [], global: [], partial: false, providers: [] }, ctx({ now: new Date("2026-11-13T23:30:00Z") }), t);
+  assert.equal(late.today, "2026-11-14");
+});
+
+test("la relecture tombe juste après le minuit LOCAL quand il vient avant elle (M-15)", () => {
+  // 23 h 58 à Paris (UTC+1) : minuit dans 2 minutes.
+  const near = ctx({ now: new Date("2026-11-13T22:58:00Z") });
+  assert.equal(msUntilLocalMidnight(near), 120_000);
+  assert.equal(refreshUntilMidnight(300_000, near), 121_000);
+  // À midi, la relecture ordinaire vient avant minuit.
+  assert.equal(refreshUntilMidnight(300_000, ctx()), 300_000);
+  // Tokyo (UTC+9) : minuit local = 15 h UTC.
+  assert.equal(msUntilLocalMidnight(ctx({ timeZone: "Asia/Tokyo", now: new Date("2026-11-13T14:59:00Z") })), 60_000);
+  // Jour du changement d'heure (Paris, 29 mars 2026 : 23 h → minuit dure toujours une heure locale).
+  assert.equal(msUntilLocalMidnight(ctx({ now: new Date("2026-03-29T21:00:00Z") })), 3_600_000);
+  // À minuit pile, le prochain est dans 24 h : la relecture ordinaire ; une seconde avant, le plancher.
+  assert.equal(refreshUntilMidnight(300_000, ctx({ now: new Date("2026-11-13T23:00:00Z") })), 300_000);
+  assert.equal(refreshUntilMidnight(300_000, ctx({ now: new Date("2026-11-13T22:59:59.500Z") })), 2_000);
 });

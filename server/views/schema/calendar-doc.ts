@@ -44,7 +44,9 @@ export function calendarNodes(page: CalendarPageModel, anchor: string): ViewNode
   const mode = page.week ? "week" : page.month ? "month" : "agenda";
   nodes.push({
     kind: "calendar", mode, param: "date", value: anchor, title: page.nav?.title ?? page.layout.options.find((o) => o.selected)?.label ?? "",
-    prev: page.nav?.prev.params.date ?? null, next: page.nav?.next.params.date ?? null, today: page.nav?.today.params.date ?? null,
+    prev: page.nav?.prev.params.date ?? null, next: page.nav?.next.params.date ?? null,
+    // Toujours dit, l'agenda compris : le client encadre ce jour-là (M-15).
+    today: page.today,
     events: days.flatMap((d) => d.entries.map((e) => event(d, e))).slice(0, 500),
   });
   if (page.list) {

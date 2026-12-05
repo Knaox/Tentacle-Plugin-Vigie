@@ -15,7 +15,7 @@ import type { CalendarItem } from "../../../src/api/types-releases";
 import { matchesReleaseFilters, sortReleases, type ReleasesFilterState } from "../../../src/utils/calendar-filter";
 import { applyLocalDays } from "../calendar-days";
 import { dayHeading, monthHeading, monthMatrix, startOfMonth, weekDays, weekHeading, weekdayInitials } from "../calendar-dates";
-import { addDays, todayOf } from "../format";
+import { addDays, dayIn, todayOf } from "../format";
 import type { ActionModel, ChipModel, EmptyModel, FilterSheetModel, ViewTarget } from "../model";
 import type { Translate } from "../text";
 import type { ViewContext } from "../view-context";
@@ -37,6 +37,37 @@ export interface CalendarParams {
 }
 
 export const LIST_DAYS = 60;
+
+/** Le plancher et le plafond d'une relecture que le contrat accepte (`refreshMs`). */
+const REFRESH_MIN_MS = 2_000;
+/** Une seconde après minuit : le jour a basculé chez le client, quelle que soit sa dérive. */
+const AFTER_MIDNIGHT_MS = 1_000;
+
+/**
+ * Les millisecondes jusqu'au prochain minuit LOCAL du client (son fuseau) : le calendrier se relit
+ * alors, et « aujourd'hui » passe au lendemain sans attendre la relecture ordinaire (M-15).
+ */
+export function msUntilLocalMidnight(ctx: Pick<ViewContext, "now" | "timeZone">): number {
+  const today = todayOf(ctx);
+  const tomorrow = addDays(today, 1);
+  // Le minuit du lendemain se cherche à la minute près autour de l'heure UTC de midi de ce jour
+  // (fuseaux de −12 h à +14 h, changements d'heure compris) : le premier instant dont le jour local
+  // est `tomorrow`.
+  let low = ctx.now.getTime();
+  let high = low + 50 * 3_600_000;
+  for (let i = 0; i < 40 && high - low > 1_000; i++) {
+    const mid = Math.floor((low + high) / 2);
+    if (dayIn(new Date(mid), ctx.timeZone) >= tomorrow) high = mid; else low = mid;
+  }
+  // Un minuit local tombe sur une minute UTC entière (décalages par quarts d'heure) : à la seconde près, c'est elle.
+  const midnight = Math.floor(high / 60_000) * 60_000;
+  return Math.max(0, (midnight > low ? midnight : high) - ctx.now.getTime());
+}
+
+/** La relecture ordinaire, avancée au prochain minuit local s'il vient avant elle. */
+export function refreshUntilMidnight(base: number, ctx: Pick<ViewContext, "now" | "timeZone">): number {
+  return Math.max(REFRESH_MIN_MS, Math.min(base, msUntilLocalMidnight(ctx) + AFTER_MIDNIGHT_MS));
+}
 
 /** La fenêtre à lire pour cette disposition. */
 export function calendarWindow(params: CalendarParams, ctx: ViewContext): { from: string; to: string } {
@@ -77,6 +108,8 @@ export interface CalendarPageModel {
   /** Le calendrier se construit encore : on repasse vite. */
   building: string | null;
   empty: EmptyModel | null;
+  /** Le jour d'aujourd'hui CHEZ LE CLIENT : le client l'encadre, quelle que soit la disposition (M-15). */
+  today: string;
   refreshAfterMs: number;
 }
 
@@ -155,6 +188,7 @@ export function calendarPage(params: CalendarParams, data: CalendarData, ctx: Vi
     } : null,
     building: data.partial ? t("releasesBuilding") : null,
     empty,
-    refreshAfterMs: data.partial ? 10_000 : 300_000,
+    today,
+    refreshAfterMs: refreshUntilMidnight(data.partial ? 10_000 : 300_000, ctx),
   };
 }
