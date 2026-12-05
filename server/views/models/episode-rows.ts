@@ -14,7 +14,8 @@
 import type { SeriesEpisodeStates } from "../../../src/api/types-releases";
 import { episodeStatus } from "../../../src/utils/season-status";
 import { isRequestedSeasonStatus } from "../../../src/utils/media-status";
-import { airTimeOf, localDayFromUtc, tmdbImage, todayOf } from "../format";
+import { episodeStillUrl } from "../../../src/utils/tmdb-path";
+import { airTimeOf, localDayFromUtc, todayOf } from "../format";
 import { platformKey, type Translate } from "../text";
 import type { ViewContext } from "../view-context";
 import { shortDate } from "./channel";
@@ -128,8 +129,8 @@ export function episodeRows(input: EpisodeRowsInput, ctx: ViewContext, t: Transl
       title: `${ep.episodeNumber}. ${ep.name || t("episodeFallback", { number: ep.episodeNumber })}`,
       subtitle,
       overview: shortOverview(ep.overview),
-      // Seerr 3.x rend `stillPath` en adresse absolue : `tmdbImage` le ramène à `w300` (retour du 05/12).
-      stillUrl: tmdbImage(ep.stillPath, "w300"),
+      // Seerr 3.x rend `stillPath` en adresse absolue (TMDB, ou TVDB pour un animé), vide sans vignette (retour du 05/12).
+      stillUrl: episodeStillUrl(ep.stillPath, "w300"),
       state: state ? { ...state, label: stateLabel(state.state, ctx, t), percent: state.percent != null ? Math.floor(state.percent) : null } : null,
       soon,
     };

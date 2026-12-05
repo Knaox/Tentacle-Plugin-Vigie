@@ -7,7 +7,7 @@ import type { TitleStatus } from "../utils/title-state";
 import {
   formatAirDateLong, formatAirTime, localDayFromUtc, relativeAirLabel, daysUntil,
 } from "../utils/episode-dates";
-import { backdropUrl } from "../utils/media-helpers";
+import { episodeStillUrl } from "../utils/tmdb-path";
 import { StateBadge } from "./ui/StateBadge";
 
 /**
@@ -37,7 +37,7 @@ export function NextEpisodeBanner({
   const time = formatAirTime(airDateUtc);
   const days = daysUntil(airDate);
   const relative = relativeAirLabel(airDate, t);
-  const still = backdropUrl(episode.stillPath, "w300");
+  const still = episodeStillUrl(episode.stillPath, "w300") ?? "";
   const code = `S${episode.seasonNumber}E${episode.episodeNumber}`;
 
   return (

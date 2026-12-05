@@ -85,3 +85,14 @@ test("retour du 05/12 : la vignette d'un épisode, que Seerr 3.x rend en adresse
     null,
   ]);
 });
+
+test("retour du 05/12 : un animé dont Seerr tire les épisodes de TVDB — vignette TVDB gardée, vide → pas d'image", () => {
+  const rows = episodeRows({ season: 1, lock: undefined, same: true, runtime: 22, states: null, airTimes: {}, episodes: [
+    { episodeNumber: 1, stillPath: "" },
+    { episodeNumber: 2, stillPath: "https://artworks.thetvdb.com/banners/v4/episode/10/screencaps/a.jpg" },
+  ] }, ctx, t);
+  assert.deepEqual(rows.map((r) => r.stillUrl), [null, "https://artworks.thetvdb.com/banners/v4/episode/10/screencaps/a.jpg"]);
+  // Le document servi garde l'adresse TVDB (hôte déclaré : `IMAGE_HOSTS`).
+  const doc = seasonEpisodesDocument(1, 1, "1", rows, t);
+  assert.deepEqual(readBack(doc), plainSpaces(doc));
+});

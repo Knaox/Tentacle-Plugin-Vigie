@@ -12,7 +12,7 @@ test("le manifeste déclare ses vues, et garde le bundle pour les clients livré
   const meta = readPluginViewsMeta(manifest.views, manifest.navItems.map((n) => n.path));
   assert.ok(meta);
   assert.deepEqual(meta.pages.map((p) => p.view), manifest.views && (manifest.views as { pages: Array<{ view: string }> }).pages.map((p) => p.view));
-  assert.deepEqual(meta.imageHosts, ["image.tmdb.org"]);
+  assert.deepEqual(meta.imageHosts, ["image.tmdb.org", "artworks.thetvdb.com"]);
   assert.equal(meta.generation, "/sync/state");
   assert.match(manifest.entry, /plugin-seer\.iife\.js$/);
 });

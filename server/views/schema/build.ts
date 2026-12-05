@@ -14,8 +14,9 @@ import type { ViewAction, ViewActionTone, ViewBadge, ViewDo, ViewField, ViewIcon
 import type { ViewBand, ViewEmpty } from "../contract/viewContractNodes";
 import type { ActionModel, ActionStyle, ConfirmModel, EmptyModel, FieldModel, ProgressModel, StateBadgeModel, Tone, TitleRef } from "../model";
 
-/** Le seul hôte d'images qu'une vue de Vigie emploie (manifeste : `views.imageHosts`). */
-export const IMAGE_HOSTS = ["image.tmdb.org"] as const;
+/** Les hôtes d'images qu'une vue de Vigie emploie (manifeste : `views.imageHosts`) : TMDB, et TVDB pour la vignette d'un
+ * épisode quand Seerr tire ses métadonnées de TVDB (retour du 05/12). */
+export const IMAGE_HOSTS = ["image.tmdb.org", "artworks.thetvdb.com"] as const;
 
 export function image(url: string | null | undefined, alt: string | null = null): ViewImage | null {
   return url ? { url, auth: false, alt } : null;

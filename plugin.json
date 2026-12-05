@@ -137,7 +137,8 @@
       }
     ],
     "imageHosts": [
-      "image.tmdb.org"
+      "image.tmdb.org",
+      "artworks.thetvdb.com"
     ],
     "generation": "/sync/state"
   }
