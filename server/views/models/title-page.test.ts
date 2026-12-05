@@ -85,3 +85,18 @@ test("les saisons d'une série : Sonarr d'abord quand il suit", () => {
   assert.equal(body.seasons?.items[0].state?.state, "downloading");
   assert.equal(body.seasons?.hint, t("seasonsTrackedHint"));
 });
+
+test("M-16 : Ma liste, J'aime, Noter sur la fiche — « à son arrivée » pour un titre absent", () => {
+  const absent = header({ marks: { library: false, watched: false, watchlist: false, pending: true, liked: true, score: null } });
+  const ids = absent.actions.map((a) => a.id);
+  assert.deepEqual(ids.slice(-3), ["watchlist", "like", "rate"]);
+  const [list, like, rate] = absent.actions.slice(-3);
+  assert.equal(list.label, t("gestureRemoveOnArrival"));
+  assert.equal(list.pressed, true);
+  assert.equal(like.label, t("gestureRemoveFavoriteOnArrival"));
+  assert.equal(like.pressed, true);
+  assert.equal(rate.pressed, undefined);
+  // Sans marques lues (Tentacle muet) : les gestes restent, éteints.
+  const none = header();
+  assert.deepEqual(none.actions.slice(-3).map((a) => [a.id, a.pressed]), [["watchlist", false], ["like", false], ["rate", undefined]]);
+});

@@ -116,6 +116,24 @@ function likeKey(inLibrary: boolean, liked: boolean): string {
   return liked ? "gestureRemoveFavoriteOnArrival" : "gestureAddFavoriteOnArrival";
 }
 
+/**
+ * Les gestes de l'APP sur un titre — Ma liste, J'aime, Noter —, ceux des cartes de Tentacle : le serveur
+ * Tentacle les porte aussi pour un titre ABSENT de la bibliothèque (mis de côté « à son arrivée » ; la
+ * note, par sa clé TMDB). Les bascules disent leur état (`PosterHover` : signet plein si listé ou mis de
+ * côté, cœur plein si aimé) ; l'étoile est pleine quand le compte a noté (la carte de la fiche, M-16).
+ */
+export function markActions(title: TitleRef, marks: TitleMarks | null, inLibrary: boolean, t: Translate): ActionModel[] {
+  const host = (id: string, act: "watchlist" | "like" | "rate", label: string, pressed?: boolean): ActionModel =>
+    ({ kind: "host", id, label, style: "plain", host: { type: "title", act, title }, ...(pressed !== undefined ? { pressed } : {}) });
+  const listed = inLibrary ? marks?.watchlist === true : marks?.pending === true;
+  const liked = marks?.liked === true;
+  return [
+    host("watchlist", "watchlist", t(watchlistKey(inLibrary, listed)), listed),
+    host("like", "like", t(likeKey(inLibrary, liked)), liked),
+    host("rate", "rate", t("gestureRateTitle")),
+  ];
+}
+
 export function posterCard(input: PosterInput, platform: ViewPlatform, t: Translate): PosterCardModel {
   const { item, status, marks } = input;
   const title = titleRefOf(item);
@@ -133,16 +151,9 @@ export function posterCard(input: PosterInput, platform: ViewPlatform, t: Transl
   if (requestable) primary = title.mediaType === "tv" ? chooseSeasonsAction(item, t("chooseSeasons")) : requestMovieAction(item, t);
   else if (inLibrary) primary = { kind: "host", id: "watch", label: t("watch"), style: "primary", host: { type: "title", act: "play", title } };
 
-  const host = (id: string, act: "watchlist" | "like" | "rate", label: string, pressed?: boolean): ActionModel =>
-    ({ kind: "host", id, label, style: "plain", host: { type: "title", act, title }, ...(pressed !== undefined ? { pressed } : {}) });
-  // Les bascules disent leur état (`PosterHover` : signet plein si listé ou mis de côté, cœur plein si aimé).
-  const listed = inLibrary ? marks?.watchlist === true : marks?.pending === true;
-  const liked = marks?.liked === true;
   const actions: ActionModel[] = [
     ...(incomplete ? [chooseSeasonsAction(item, t("requestMoreSeasons"))] : []),
-    host("watchlist", "watchlist", t(watchlistKey(inLibrary, listed)), listed),
-    host("like", "like", t(likeKey(inLibrary, liked)), liked),
-    host("rate", "rate", t("gestureRateTitle")),
+    ...markActions(title, marks, inLibrary, t),
   ];
 
   const score = marks?.score ?? null;

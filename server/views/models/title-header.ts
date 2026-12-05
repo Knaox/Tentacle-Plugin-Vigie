@@ -24,7 +24,9 @@ import type { ActionModel, ConfirmModel, FieldModel, StateBadgeModel, TitleRef }
 import type { Translate } from "../text";
 import type { ViewContext } from "../view-context";
 import type { TitleStatus } from "../../../src/utils/title-state";
+import type { TitleMarks } from "../../../src/hub/marks-merge";
 import { channelOf } from "./channel";
+import { markActions } from "./poster-card";
 import { stateBadge } from "./state-badge";
 
 export interface TitleHeaderModel {
@@ -71,6 +73,8 @@ export interface HeaderInput {
   /** Les saisons libres de la série (fiche) : 0 → pas de « Choisir les saisons ». */
   freeSeasons: number;
   hasTrailer: boolean;
+  /** Les marques du compte sur ce titre (`/marks`) : l'état des bascules Ma liste, J'aime, Noter. */
+  marks?: TitleMarks | null;
 }
 
 export function titleHeader(input: HeaderInput, ctx: ViewContext, t: Translate): TitleHeaderModel {
@@ -96,6 +100,10 @@ export function titleHeader(input: HeaderInput, ctx: ViewContext, t: Translate):
       view: { path: "/views/seasons", params: { title: `tv:${title.tmdbId}` } } });
   }
   if (input.hasTrailer) actions.push({ kind: "host", id: "trailer", label: t("watchTrailer"), style: "secondary", host: { type: "title", act: "trailer", title } });
+  // Ma liste, J'aime, Noter : les gestes des cartes, sur la fiche aussi (M-16) — l'étoile pleine si le compte a noté.
+  const inLibrary = input.marks?.library === true || isInLibraryStatus(mediaStatus);
+  const noted = input.marks?.score != null;
+  actions.push(...markActions(title, input.marks ?? null, inLibrary, t).map((a) => a.id === "rate" && noted ? { ...a, pressed: true } : a));
   // Un film déjà pris ne se redemande pas ; supprimé (statut 7) ou masqué permis, si.
   const movieFree = !!movie && !closed && (mediaStatus < 2 || mediaStatus === 6 || mediaStatus === 7)
     && !hasActiveRequest(detail.mediaInfo) && status === null;
