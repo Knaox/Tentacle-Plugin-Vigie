@@ -1,20 +1,21 @@
 import type { SeerrSearchResult } from "../api/types";
+import { tmdbPath } from "./tmdb-path";
 
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
 
 export function posterUrl(path?: string | null, size = "w342"): string {
-  if (!path) return "";
-  return `${TMDB_IMAGE_BASE}/${size}${path}`;
+  const clean = tmdbPath(path);
+  return clean ? `${TMDB_IMAGE_BASE}/${size}${clean}` : "";
 }
 
 export function backdropUrl(path?: string | null, size = "w1280"): string {
-  if (!path) return "";
-  return `${TMDB_IMAGE_BASE}/${size}${path}`;
+  const clean = tmdbPath(path);
+  return clean ? `${TMDB_IMAGE_BASE}/${size}${clean}` : "";
 }
 
 export function profileUrl(path?: string | null, size = "w185"): string {
-  if (!path) return "";
-  return `${TMDB_IMAGE_BASE}/${size}${path}`;
+  const clean = tmdbPath(path);
+  return clean ? `${TMDB_IMAGE_BASE}/${size}${clean}` : "";
 }
 
 export function mediaTitle(item: SeerrSearchResult): string {

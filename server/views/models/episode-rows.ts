@@ -14,7 +14,7 @@
 import type { SeriesEpisodeStates } from "../../../src/api/types-releases";
 import { episodeStatus } from "../../../src/utils/season-status";
 import { isRequestedSeasonStatus } from "../../../src/utils/media-status";
-import { airTimeOf, localDayFromUtc, todayOf } from "../format";
+import { airTimeOf, localDayFromUtc, tmdbImage, todayOf } from "../format";
 import { platformKey, type Translate } from "../text";
 import type { ViewContext } from "../view-context";
 import { shortDate } from "./channel";
@@ -128,7 +128,8 @@ export function episodeRows(input: EpisodeRowsInput, ctx: ViewContext, t: Transl
       title: `${ep.episodeNumber}. ${ep.name || t("episodeFallback", { number: ep.episodeNumber })}`,
       subtitle,
       overview: shortOverview(ep.overview),
-      stillUrl: ep.stillPath ? `https://image.tmdb.org/t/p/w300${ep.stillPath}` : null,
+      // Seerr 3.x rend `stillPath` en adresse absolue : `tmdbImage` le ramène à `w300` (retour du 05/12).
+      stillUrl: tmdbImage(ep.stillPath, "w300"),
       state: state ? { ...state, label: stateLabel(state.state, ctx, t), percent: state.percent != null ? Math.floor(state.percent) : null } : null,
       soon,
     };

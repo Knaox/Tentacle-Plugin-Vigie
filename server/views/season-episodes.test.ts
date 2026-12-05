@@ -72,3 +72,16 @@ test("la saison que la fiche ouvre ; le résumé coupé au mot", () => {
   assert.ok(cut.endsWith("…") && cut.length <= 181 && !cut.includes("  "));
   assert.equal(shortOverview("  "), null);
 });
+
+test("retour du 05/12 : la vignette d'un épisode, que Seerr 3.x rend en adresse ABSOLUE, part en w300", () => {
+  const rows = episodeRows({ season: 1, lock: undefined, same: true, runtime: null, states: null, airTimes: {}, episodes: [
+    { episodeNumber: 1, stillPath: "https://image.tmdb.org/t/p/original//ydlY3iPfeOAvu8gVqrxPoMvzNCn.jpg" },
+    { episodeNumber: 2, stillPath: "/abc.jpg" },
+    { episodeNumber: 3 },
+  ] }, ctx, t);
+  assert.deepEqual(rows.map((r) => r.stillUrl), [
+    "https://image.tmdb.org/t/p/w300/ydlY3iPfeOAvu8gVqrxPoMvzNCn.jpg",
+    "https://image.tmdb.org/t/p/w300/abc.jpg",
+    null,
+  ]);
+});

@@ -11,6 +11,7 @@
  */
 
 import { formatBytesIn, formatEtaIn } from "../../src/utils/format-units";
+import { tmdbPath } from "../../src/utils/tmdb-path";
 import type { Translate } from "./text";
 import type { ViewContext } from "./view-context";
 
@@ -18,7 +19,9 @@ const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
 
 /** L'adresse absolue d'une image TMDB, ou `null` sans chemin. */
 export function tmdbImage(path: string | null | undefined, size: string): string | null {
-  return path ? `${TMDB_IMAGE_BASE}/${size}${path}` : null;
+  // Un chemin ou une adresse TMDB (Seerr 3.x : `stillPath` absolu), toujours à la taille demandée.
+  const clean = tmdbPath(path);
+  return clean ? `${TMDB_IMAGE_BASE}/${size}${clean}` : null;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
