@@ -19,6 +19,20 @@ auto-bumpé par le message du commit (`feat`→mineure, `fix`→patch, `!`→maj
 
 ---
 
+## [1.33.0]
+### FR
+- **La fiche d'un titre en pleine largeur** dans l'application de bureau : la distribution et les titres similaires ne sont plus coupés ; les saisons se choisissent en pastilles, et la saison ouverte montre ses épisodes — vignette, date et heure, durée, résumé court et état : disponible, en route avec son avancement, demandé, manquant, pas encore sorti…
+- **Ma liste, J'aime et Noter sur la fiche d'un titre**, avec leur état ; un titre pas encore là se met de côté pour son arrivée
+- Le calendrier encadre toujours le jour même, et passe au lendemain à minuit
+- Les vignettes d'épisodes s'affichent aussi avec Seerr 3 et quand TVDB fournit les métadonnées (animés) ; un épisode sans image ne clignote plus
+- Demande le serveur Tentacle 1.50.0 ou plus récent ; les serveurs plus anciens gardent la version 1.31.0
+### EN
+- **A title's page uses the full width** in the desktop app: the cast and similar titles are no longer cut off; seasons are picked as pills, and the open season lists its episodes — thumbnail, date and time, runtime, short summary and status: available, on the way with its progress, requested, missing, not yet released…
+- **My List, Like and Rate on a title's page**, with their state; a title that is not there yet is set aside for its arrival
+- The calendar always frames today, and moves on to the next day at midnight
+- Episode thumbnails also show with Seerr 3 and when TVDB provides the metadata (anime); an episode without an image no longer flickers
+- Requires Tentacle server 1.50.0 or later; older servers keep version 1.31.0
+
 ## [1.32.0]
 ### FR
 - **Vigie dans la nouvelle application de bureau Tentacle** : Découvrir, le catalogue, le calendrier des sorties, Mes demandes, la fiche d'un titre, ses saisons et la page d'une personne s'affichent nativement, au même soin que le reste de l'application

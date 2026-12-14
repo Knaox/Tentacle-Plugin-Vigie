@@ -12190,10 +12190,28 @@ function formatEtaIn(lang, seconds) {
   return fr ? `${days} j` : `${days} d`;
 }
 
+// src/utils/tmdb-path.ts
+var TMDB_ABSOLUTE = /^https?:\/\/image\.tmdb\.org\/t\/p\/[^/]+\/+(.+)$/i;
+function tmdbPath(path) {
+  const text3 = (path ?? "").trim();
+  if (!text3) return null;
+  if (text3.startsWith("/")) return `/${text3.replace(/^\/+/, "")}`;
+  const absolute = TMDB_ABSOLUTE.exec(text3);
+  return absolute ? `/${absolute[1]}` : null;
+}
+var TVDB_ABSOLUTE = /^https:\/\/artworks\.thetvdb\.com\/[^\s"'<>\\]+$/i;
+function episodeStillUrl(stillPath, size) {
+  const text3 = (stillPath ?? "").trim();
+  if (TVDB_ABSOLUTE.test(text3)) return text3;
+  const clean = tmdbPath(text3);
+  return clean ? `https://image.tmdb.org/t/p/${size}${clean}` : null;
+}
+
 // server/views/format.ts
 var TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
 function tmdbImage(path, size) {
-  return path ? `${TMDB_IMAGE_BASE}/${size}${path}` : null;
+  const clean = tmdbPath(path);
+  return clean ? `${TMDB_IMAGE_BASE}/${size}${clean}` : null;
 }
 var pad = (n) => String(n).padStart(2, "0");
 function dayIn(at, timeZone) {
@@ -13428,7 +13446,11 @@ var states_default = {
   gapLongSeasons: "Il manque {{what}}",
   gapLongEpisodes: "Il manque des \xE9pisodes {{of}}",
   gapLongBoth: "Il manque {{what}}, et des \xE9pisodes {{of}}",
-  gapAnd: " et "
+  gapAnd: " et ",
+  // L'état d'UN épisode dans la fiche (M-16, vague 4M) : ni là ni demandé, ou pas encore diffusé.
+  epMissing: "Manquant",
+  epNotAired: "Pas encore sorti",
+  episodeRuntime: "{{count}} min"
 };
 
 // src/i18n/fr/causes.ts
@@ -14499,7 +14521,11 @@ var states_default2 = {
   gapLongSeasons: "Missing {{what}}",
   gapLongEpisodes: "Missing episodes {{of}}",
   gapLongBoth: "Missing {{what}}, and episodes {{of}}",
-  gapAnd: " and "
+  gapAnd: " and ",
+  // L'état d'UN épisode dans la fiche (M-16, vague 4M) : ni là ni demandé, ou pas encore diffusé.
+  epMissing: "Missing",
+  epNotAired: "Not out yet",
+  episodeRuntime: "{{count}} min"
 };
 
 // src/i18n/en/causes.ts
@@ -14833,6 +14859,24 @@ function releasesFilterSheet(filters, catalog, resultCount, scopeAll, t) {
 
 // server/views/models/calendar-page.ts
 var LIST_DAYS = 60;
+var REFRESH_MIN_MS = 2e3;
+var AFTER_MIDNIGHT_MS = 1e3;
+function msUntilLocalMidnight(ctx) {
+  const today = todayOf(ctx);
+  const tomorrow = addDays2(today, 1);
+  let low = ctx.now.getTime();
+  let high = low + 50 * 36e5;
+  for (let i = 0; i < 40 && high - low > 1e3; i++) {
+    const mid = Math.floor((low + high) / 2);
+    if (dayIn(new Date(mid), ctx.timeZone) >= tomorrow) high = mid;
+    else low = mid;
+  }
+  const midnight = Math.floor(high / 6e4) * 6e4;
+  return Math.max(0, (midnight > low ? midnight : high) - ctx.now.getTime());
+}
+function refreshUntilMidnight(base, ctx) {
+  return Math.max(REFRESH_MIN_MS, Math.min(base, msUntilLocalMidnight(ctx) + AFTER_MIDNIGHT_MS));
+}
 function calendarWindow(params, ctx) {
   const today = todayOf(ctx);
   const anchor = params.anchor ?? today;
@@ -14912,7 +14956,8 @@ function calendarPage(params, data, ctx, t) {
     } : null,
     building: data.partial ? t("releasesBuilding") : null,
     empty: empty2,
-    refreshAfterMs: data.partial ? 1e4 : 3e5
+    today,
+    refreshAfterMs: refreshUntilMidnight(data.partial ? 1e4 : 3e5, ctx)
   };
 }
 
@@ -15009,6 +15054,16 @@ function likeKey(inLibrary2, liked) {
   if (inLibrary2) return liked ? "gestureRemoveFromFavorites" : "gestureAddToFavorites";
   return liked ? "gestureRemoveFavoriteOnArrival" : "gestureAddFavoriteOnArrival";
 }
+function markActions(title, marks, inLibrary2, t) {
+  const host = (id, act, label, pressed) => ({ kind: "host", id, label, style: "plain", host: { type: "title", act, title }, ...pressed !== void 0 ? { pressed } : {} });
+  const listed = inLibrary2 ? marks?.watchlist === true : marks?.pending === true;
+  const liked = marks?.liked === true;
+  return [
+    host("watchlist", "watchlist", t(watchlistKey(inLibrary2, listed)), listed),
+    host("like", "like", t(likeKey(inLibrary2, liked)), liked),
+    host("rate", "rate", t("gestureRateTitle"))
+  ];
+}
 function posterCard(input, platform, t) {
   const { item, status, marks } = input;
   const title = titleRefOf(item);
@@ -15022,14 +15077,9 @@ function posterCard(input, platform, t) {
   let primary = null;
   if (requestable) primary = title.mediaType === "tv" ? chooseSeasonsAction(item, t("chooseSeasons")) : requestMovieAction(item, t);
   else if (inLibrary2) primary = { kind: "host", id: "watch", label: t("watch"), style: "primary", host: { type: "title", act: "play", title } };
-  const host = (id, act, label, pressed) => ({ kind: "host", id, label, style: "plain", host: { type: "title", act, title }, ...pressed !== void 0 ? { pressed } : {} });
-  const listed = inLibrary2 ? marks?.watchlist === true : marks?.pending === true;
-  const liked = marks?.liked === true;
   const actions = [
     ...incomplete ? [chooseSeasonsAction(item, t("requestMoreSeasons"))] : [],
-    host("watchlist", "watchlist", t(watchlistKey(inLibrary2, listed)), listed),
-    host("like", "like", t(likeKey(inLibrary2, liked)), liked),
-    host("rate", "rate", t("gestureRateTitle"))
+    ...markActions(title, marks, inLibrary2, t)
   ];
   const score2 = marks?.score ?? null;
   const vote = item.voteAverage ?? 0;
@@ -16188,7 +16238,7 @@ function personChip(p, t) {
 function searchPage(raw, hideMasked, titles2, platform, t) {
   const maskedCount = countMasked(raw);
   const data = hideMasked ? withoutMasked(raw) : raw;
-  const card = (quick) => (item) => posterCard({
+  const card2 = (quick) => (item) => posterCard({
     item,
     status: titles2.statusOf(item),
     marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
@@ -16202,7 +16252,7 @@ function searchPage(raw, hideMasked, titles2, platform, t) {
     top = {
       kind: "media",
       label: t("topResult"),
-      card: card(true)(item),
+      card: card2(true)(item),
       backdropUrl: tmdbImage(item.backdropPath, "w1280"),
       overview: item.overview ?? null,
       typeLabel: t(item.mediaType === "tv" ? "typeSeries" : "typeMovie"),
@@ -16214,7 +16264,7 @@ function searchPage(raw, hideMasked, titles2, platform, t) {
       kind: "person",
       label: t("topResult"),
       person,
-      works: data.top.person.knownFor.slice(0, 4).map(card(true)),
+      works: data.top.person.knownFor.slice(0, 4).map(card2(true)),
       more: { ...person.open, label: t("seeFilmography"), style: "secondary" }
     };
   }
@@ -16243,9 +16293,9 @@ function searchPage(raw, hideMasked, titles2, platform, t) {
       open: catalogAction(`provider-${f.id}`, f.label, { preset: `provider:movies:${f.id}`, from: "discover" })
     }) } : null,
     people: data.people.length > 0 ? { title: t("resultsPeople"), items: data.people.map((p) => personChip(p, t)) } : null,
-    movies: data.movies.length > 0 ? { title: t("resultsMovies"), cards: data.movies.map(card(true)) } : null,
+    movies: data.movies.length > 0 ? { title: t("resultsMovies"), cards: data.movies.map(card2(true)) } : null,
     // Les séries de la recherche n'ont pas le « + » rapide (le bundle non plus).
-    series: data.series.length > 0 ? { title: t("resultsSeries"), cards: data.series.map(card(false)) } : null,
+    series: data.series.length > 0 ? { title: t("resultsSeries"), cards: data.series.map(card2(false)) } : null,
     more: data.hasMore ? { label: t("searchMore"), params: { page: String(data.page + 1) } } : null,
     masked: maskedCount > 0 ? {
       text: hideMasked ? t("blockedHidden", { count: maskedCount }) : t("blockedShownCount", { count: maskedCount }),
@@ -16919,25 +16969,25 @@ function cardAction(a) {
   const plus = request || a.kind === "view" && a.id === "seasons";
   return { ...action(a, request ? "request" : null), icon: plus ? "plus" : null };
 }
-function gridItem(card) {
+function gridItem(card2) {
   return {
-    id: card.key,
-    title: card.name,
+    id: card2.key,
+    title: card2.name,
     // « En streaming · 2008 » : la sortie, puis l'année (`ChannelLine` du bundle).
-    subtitle: [card.channel, card.year].filter(Boolean).join(" \xB7 ") || null,
-    image: image(card.imageUrl, card.name),
-    backdrop: image(card.backdropUrl, card.name),
-    badges: card.marks.slice(0, 4).map((m) => ({ label: m, tone: "neutral" })),
-    band: stateBand(card.state),
-    lines: [card.caption, card.masked].filter((x) => Boolean(x)),
+    subtitle: [card2.channel, card2.year].filter(Boolean).join(" \xB7 ") || null,
+    image: image(card2.imageUrl, card2.name),
+    backdrop: image(card2.backdropUrl, card2.name),
+    badges: card2.marks.slice(0, 4).map((m) => ({ label: m, tone: "neutral" })),
+    band: stateBand(card2.state),
+    lines: [card2.caption, card2.masked].filter((x) => Boolean(x)),
     logos: [],
     progress: null,
     // La note sur 10 : la sienne (l'app y pose aussi SES marques par le sujet), sinon celle de TMDB.
-    rating: card.rating?.value ?? null,
-    subject: titleKey2(card.title),
-    open: cardAction(card.open),
-    primary: card.primary ? cardAction(card.primary) : null,
-    actions: card.actions.slice(0, 6).map(cardAction)
+    rating: card2.rating?.value ?? null,
+    subject: titleKey2(card2.title),
+    open: cardAction(card2.open),
+    primary: card2.primary ? cardAction(card2.primary) : null,
+    actions: card2.actions.slice(0, 6).map(cardAction)
   };
 }
 function posterGrid(cards, row3, seeAll = null, total = null) {
@@ -17208,7 +17258,8 @@ function calendarNodes(page, anchor) {
     title: page.nav?.title ?? page.layout.options.find((o) => o.selected)?.label ?? "",
     prev: page.nav?.prev.params.date ?? null,
     next: page.nav?.next.params.date ?? null,
-    today: page.nav?.today.params.date ?? null,
+    // Toujours dit, l'agenda compris : le client encadre ce jour-là (M-15).
+    today: page.today,
     events: days.flatMap((d) => d.entries.map((e) => event(d, e))).slice(0, 500)
   });
   if (page.list) {
@@ -17269,10 +17320,10 @@ function discoverNodes(sections) {
         return section(strip.title, strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(strip.seeAll) }], "inbox");
       }
       case "week": {
-        const items = s.strip.cards.map((card) => ({
-          ...gridItem(card.poster),
-          subtitle: card.ribbon,
-          lines: card.poster.masked ? [card.poster.masked] : []
+        const items = s.strip.cards.map((card2) => ({
+          ...gridItem(card2.poster),
+          subtitle: card2.ribbon,
+          lines: card2.poster.masked ? [card2.poster.masked] : []
         }));
         return section(s.strip.title, s.strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(s.strip.seeAll) }], "calendar");
       }
@@ -17732,7 +17783,7 @@ function seasonsDocument(pick, more, state2) {
   if (more) body.push({ kind: "actions", style: "buttons", items: [more] });
   return doc(pick.title, pick.hint, state2, body, null, "narrow");
 }
-function titleDocument(h, b, pick, state2) {
+function titleDocument(h, b, pick, state2, episodes = null) {
   const meta = [h.rating ? `\u2605 ${h.rating.value} (${h.rating.votes})` : "", h.certification ?? "", ...h.genres].filter(Boolean);
   const badges = [stateBadge2(h.state), h.channel ? { label: h.channel, tone: "neutral", icon: "play" } : null].filter((x) => x !== null);
   const request = h.request ? [{ ...action(h.request.submit, "request"), icon: "plus" }] : [];
@@ -17749,52 +17800,25 @@ function titleDocument(h, b, pick, state2) {
     logos: h.providers.map((p) => ({ label: p.name, image: image(p.logoUrl, p.name) })),
     subject: titleKey2(h.title),
     open: null,
-    actions: [...request, ...h.actions.map((a) => a.id === "seasons" ? { ...action(a), icon: "plus" } : action(a))].slice(0, 6)
+    actions: [...request, ...h.actions.map((a) => a.id === "seasons" ? { ...action(a), icon: "plus" } : action(a))].slice(0, 7)
   }];
   if (h.closedNote) body.push({ kind: "notice", tone: "neutral", title: null, text: h.closedNote, actions: [] });
-  const main = [];
-  if (b.synopsis) main.push(section2(b.synopsis.title, [
+  if (b.synopsis) body.push(section2(b.synopsis.title, [
     ...b.synopsis.tagline ? [{ kind: "text", text: b.synopsis.tagline, style: "caption", tone: "neutral", clamp: null }] : [],
     { kind: "text", text: b.synopsis.text, style: "body", tone: "neutral", clamp: 4 }
   ]));
-  if (b.nextEpisode) main.push({
+  if (b.nextEpisode) body.push({
     kind: "notice",
     tone: "info",
     title: b.nextEpisode.title,
     text: `${b.nextEpisode.code} \xB7 ${b.nextEpisode.name} \u2014 ${b.nextEpisode.when}`,
     actions: [action(b.nextEpisode.open)]
   });
-  if (b.seasons) main.push(section2(b.seasons.title, [
-    { kind: "list", thumb: "square", total: b.seasons.items.length, empty: null, more: null, select: null, items: b.seasons.items.map((s) => ({
-      id: `season-${s.number}`,
-      title: s.name,
-      subtitle: s.detail,
-      text: null,
-      image: null,
-      icon: null,
-      badges: [stateBadge2(s.state)].filter((x) => x !== null),
-      meta: [],
-      logos: [],
-      progress: null,
-      // Les épisodes de la saison, en feuille (l'accordéon du bundle, chargé au dépliage).
-      subject: null,
-      primary: null,
-      actions: [],
-      controls: [],
-      detail: [],
-      open: {
-        id: "episodes",
-        label: s.name.slice(0, 40),
-        icon: null,
-        tone: "quiet",
-        confirm: null,
-        disabled: false,
-        do: { kind: "view", path: "/views/season", params: { title: titleKey2(h.title), season: String(s.number) }, as: "sheet" }
-      }
-    })) },
+  if (b.seasons) body.push(section2(b.seasons.title, [
+    ...seasonsNodes(h, b.seasons, episodes),
     ...pick && !pick.allTaken ? [seasonsForm(pick)] : []
   ], b.seasons.hint));
-  if (b.cast) main.push(section2(b.cast.title, [{
+  if (b.cast) body.push(section2(b.cast.title, [{
     kind: "grid",
     layout: "round",
     row: true,
@@ -17820,8 +17844,8 @@ function titleDocument(h, b, pick, state2) {
       actions: []
     }))
   }]));
-  const side = [];
-  if (h.providers.length > 0) side.push(section2(h.providersTitle, [{
+  const cards = [];
+  if (h.providers.length > 0) cards.push(card(h.providersTitle, [{
     kind: "list",
     thumb: "square",
     total: null,
@@ -17847,17 +17871,100 @@ function titleDocument(h, b, pick, state2) {
       detail: []
     }))
   }]));
-  if (b.releases) side.push(section2(b.releases.title, [
+  if (b.releases) cards.push(card(b.releases.title, [
     ...b.releases.lines.map((line) => ({ kind: "text", text: line, style: "body", tone: "neutral", clamp: null })),
     ...b.releases.outlook ? [{ kind: "text", text: b.releases.outlook, style: "caption", tone: "neutral", clamp: null }] : []
   ]));
-  if (b.facts) side.push(section2(b.facts.title, [{ kind: "facts", rows: b.facts.rows.map((r) => ({ ...r, tone: "neutral" })) }]));
-  const column = (children) => ({ kind: "section", icon: null, title: null, subtitle: null, collapsed: null, actions: [], children });
-  if (main.length > 0 && side.length > 0) body.push({ kind: "columns", aside: true, children: [column(main), column(side)] });
-  else body.push(...main, ...side);
+  if (b.facts) cards.push(card(b.facts.title, [{ kind: "facts", rows: b.facts.rows.map((r) => ({ ...r, tone: "neutral" })) }]));
+  if (cards.length > 1) body.push({ kind: "columns", children: cards });
+  else body.push(...cards);
   if (b.collection) body.push(section2(b.collection.title, [posterGrid(b.collection.cards, true)], b.collection.subtitle));
   if (b.similar) body.push(section2(b.similar.title, [posterGrid(b.similar.cards, true)]));
-  return doc(h.name, h.eyebrow, state2, body, 3e4);
+  const moving2 = episodes?.rows.some((r) => r.state?.state === "downloading" || r.state?.state === "importing") ?? false;
+  return doc(h.name, h.eyebrow, state2, body, moving2 ? 1e4 : 3e4);
+}
+var card = (title, children) => ({ kind: "section", icon: null, title, subtitle: null, collapsed: null, actions: [], children, look: "card" });
+function seasonsNodes(h, seasons, episodes) {
+  if (!episodes) {
+    return [{ kind: "list", thumb: "square", total: seasons.items.length, empty: null, more: null, select: null, items: seasons.items.map((s) => ({
+      id: `season-${s.number}`,
+      title: s.name,
+      subtitle: s.detail,
+      text: null,
+      image: null,
+      icon: null,
+      badges: [stateBadge2(s.state)].filter((x) => x !== null),
+      meta: [],
+      logos: [],
+      progress: null,
+      subject: null,
+      primary: null,
+      actions: [],
+      controls: [],
+      detail: [],
+      open: {
+        id: "episodes",
+        label: s.name.slice(0, 40),
+        icon: null,
+        tone: "quiet",
+        confirm: null,
+        disabled: false,
+        do: { kind: "view", path: "/views/season", params: { title: titleKey2(h.title), season: String(s.number) }, as: "sheet" }
+      }
+    })) }];
+  }
+  const nodes = [];
+  if (seasons.items.length > 1) nodes.push({
+    kind: "tabs",
+    sticky: false,
+    param: "season",
+    style: "pills",
+    selected: String(episodes.selected),
+    tabs: seasons.items.map((s) => ({ value: String(s.number), label: s.name, badge: stateBadge2(s.state, true), icon: null }))
+  });
+  nodes.push({ kind: "text", text: episodes.detail, style: "caption", tone: "neutral", clamp: null });
+  nodes.push(episodeList(episodes.rows));
+  return nodes;
+}
+function episodeList(rows, empty2 = null) {
+  return {
+    kind: "list",
+    thumb: "wide",
+    total: rows.length,
+    more: null,
+    select: null,
+    empty: empty2 ? { icon: null, title: empty2, text: null, action: null } : null,
+    items: rows.map((r) => ({
+      id: `e${r.number}`,
+      title: r.title,
+      subtitle: r.subtitle,
+      text: r.overview,
+      image: image(r.stillUrl, null),
+      icon: null,
+      badges: [r.state ? episodeBadge(r.state) : null, r.soon ? { label: r.soon, tone: "info", icon: "calendar" } : null].filter((b) => b !== null),
+      meta: [],
+      logos: [],
+      progress: r.state?.state === "downloading" && r.state.percent != null ? { value: r.state.percent / 100, label: null, tone: "info", etaSec: null, at: null } : null,
+      subject: null,
+      open: null,
+      primary: null,
+      actions: [],
+      controls: [],
+      detail: []
+    }))
+  };
+}
+function episodeBadge(s) {
+  const look = {
+    available: { tone: "success", icon: "check" },
+    downloading: { tone: "info", icon: null },
+    importing: { tone: "info", icon: "inbox" },
+    stalled: { tone: "warning", icon: "alert" },
+    requested: { tone: "brand", icon: "clock" },
+    missing: { tone: "warning", icon: "alert" },
+    unaired: { tone: "neutral", icon: "calendar" }
+  };
+  return { label: s.percent != null ? `${s.label} \xB7 ${s.percent} %` : s.label, ...look[s.state] };
 }
 
 // server/views/person-route.ts
@@ -18026,6 +18133,81 @@ async function seasonsView(app, request, ctx) {
   return toWire(seasonsDocument(model, more, { title: `tv:${title.tmdbId}` }));
 }
 
+// server/views/models/episode-rows.ts
+var OVERVIEW_MAX2 = 180;
+function shortOverview(text3) {
+  const clean = (text3 ?? "").replace(/\s+/g, " ").trim();
+  if (!clean) return null;
+  if (clean.length <= OVERVIEW_MAX2) return clean;
+  const cut = clean.slice(0, OVERVIEW_MAX2);
+  const at = cut.lastIndexOf(" ");
+  return `${(at > OVERVIEW_MAX2 / 2 ? cut.slice(0, at) : cut).replace(/[\s,;:.—-]+$/, "")}\u2026`;
+}
+function daysBetween2(from, to) {
+  return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 864e5);
+}
+function episodeState2(states, season, episode, day, today, lock, same) {
+  const aired = day !== null && day <= today;
+  const known = episodeStatus(states ?? void 0, season, episode.episodeNumber, episode.airDate, same);
+  if (known) {
+    if (known.state === "requested") return { state: aired ? "requested" : "unaired", percent: null };
+    if (known.state === "partial") return { state: "available", percent: null };
+    return { state: known.state, percent: known.state === "downloading" ? known.percent : null };
+  }
+  if (!aired) return { state: "unaired", percent: null };
+  if (states?.tracked && same) return { state: "missing", percent: null };
+  if (lock === 5) return { state: "available", percent: null };
+  if (lock !== 4 && isRequestedSeasonStatus(lock)) return { state: "requested", percent: null };
+  return null;
+}
+function stateLabel(state2, ctx, t) {
+  switch (state2) {
+    case "available":
+      return t("stAvailable");
+    case "downloading":
+      return t(platformKey("stDownloading", ctx.platform));
+    case "importing":
+      return t("stImporting");
+    case "stalled":
+      return t("stStalled");
+    case "requested":
+      return t("stRequested");
+    case "missing":
+      return t("epMissing");
+    case "unaired":
+      return t("epNotAired");
+  }
+}
+function episodeRows(input, ctx, t) {
+  const today = todayOf(ctx);
+  return input.episodes.map((ep) => {
+    const at = input.airTimes[`S${input.season}E${ep.episodeNumber}`] ?? null;
+    const day = localDayFromUtc(at, ctx.timeZone) ?? ep.airDate ?? null;
+    const time = airTimeOf(at, ctx);
+    const minutes = ep.runtime && ep.runtime > 0 ? ep.runtime : input.runtime;
+    const subtitle2 = [day ? shortDate3(day, ctx) : t("dateTba"), time, minutes ? t("episodeRuntime", { count: minutes }) : null].filter(Boolean).join(" \xB7 ");
+    const state2 = episodeState2(input.states, input.season, ep, day, today, input.lock, input.same);
+    const until = day ? daysBetween2(today, day) : -1;
+    const soon = state2?.state !== "unaired" || until < 0 ? null : until === 0 ? t("airsToday") : until === 1 ? t("airsTomorrow") : t("airsInDays", { count: until });
+    return {
+      number: ep.episodeNumber,
+      title: `${ep.episodeNumber}. ${ep.name || t("episodeFallback", { number: ep.episodeNumber })}`,
+      subtitle: subtitle2,
+      overview: shortOverview(ep.overview),
+      // Seerr 3.x rend `stillPath` en adresse absolue (TMDB, ou TVDB pour un animé), vide sans vignette (retour du 05/12).
+      stillUrl: episodeStillUrl(ep.stillPath, "w300"),
+      state: state2 ? { ...state2, label: stateLabel(state2.state, ctx, t), percent: state2.percent != null ? Math.floor(state2.percent) : null } : null,
+      soon
+    };
+  });
+}
+function defaultSeason(seasons, next) {
+  const regular = seasons.filter((s) => s.number > 0);
+  if (next !== null && seasons.some((s) => s.number === next)) return next;
+  const open = regular.find((s) => s.state?.state !== "available");
+  return open?.number ?? regular[regular.length - 1]?.number ?? seasons[0]?.number ?? null;
+}
+
 // src/utils/collection.ts
 function sortParts(parts) {
   return [...parts].sort((a, b) => {
@@ -18063,7 +18245,7 @@ function titleBody(input, titles2, ctx, t) {
   const { detail, mediaType } = input;
   const tv = mediaType === "tv" ? detail : null;
   const movie = mediaType === "movie" ? detail : null;
-  const card = (item) => posterCard({
+  const card2 = (item) => posterCard({
     item,
     status: titles2.statusOf(item),
     marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
@@ -18127,9 +18309,9 @@ function titleBody(input, titles2, ctx, t) {
     collection: parts.length >= 2 && movie?.collection ? {
       title: movie.collection.name,
       subtitle: [t("collectionSubtitle", { count: parts.length }), t("collectionHere", { here: partsHere(parts), count: parts.length })].join(" \xB7 "),
-      cards: parts.map(card)
+      cards: parts.map(card2)
     } : null,
-    similar: input.similar.length > 0 ? { title: t("similarMedia"), cards: input.similar.slice(0, 10).map(card) } : null
+    similar: input.similar.length > 0 ? { title: t("similarMedia"), cards: input.similar.slice(0, 10).map(card2) } : null
   };
 }
 
@@ -18182,6 +18364,9 @@ function titleHeader(input, ctx, t) {
     });
   }
   if (input.hasTrailer) actions.push({ kind: "host", id: "trailer", label: t("watchTrailer"), style: "secondary", host: { type: "title", act: "trailer", title } });
+  const inLibrary2 = input.marks?.library === true || isInLibraryStatus(mediaStatus);
+  const noted = input.marks?.score != null;
+  actions.push(...markActions(title, input.marks ?? null, inLibrary2, t).map((a) => a.id === "rate" && noted ? { ...a, pressed: true } : a));
   const movieFree = !!movie && !closed && (mediaStatus < 2 || mediaStatus === 6 || mediaStatus === 7) && !hasActiveRequest(detail.mediaInfo) && status === null;
   const usable = profilesFor(input.profiles, "movie");
   const obtainable = verdict?.obtainable !== false;
@@ -18244,6 +18429,71 @@ function requestConfirm(name, usable, obtainable, t) {
   };
 }
 
+// server/views/season-episodes.ts
+var MAX_EPISODES = 200;
+async function readSeason(fetch2, tmdbId, season, lang, states) {
+  const [detail, read2, times] = await Promise.all([
+    fetch2.get(`/seerr/api/v1/tv/${tmdbId}/season/${season}`, { language: lang, _lang: lang }),
+    states !== void 0 ? Promise.resolve(states) : fetch2.get("/episodes/states", { tmdbId: String(tmdbId) }),
+    fetch2.get("/calendar/airtimes", { tmdbId: String(tmdbId) })
+  ]);
+  return { name: detail?.name, episodes: (detail?.episodes ?? []).slice(0, MAX_EPISODES), states: read2, times: times?.times ?? {} };
+}
+var runtimeOf = (detail) => (detail?.episodeRunTime ?? []).find((n) => n > 0) ?? null;
+async function loadSeasonEpisodes(fetch2, tmdbId, season, detail, states, locks, seasons, ctx, t) {
+  const read2 = await readSeason(fetch2, tmdbId, season, ctx.lang, states);
+  if (read2.episodes.length === 0) return null;
+  const regular = (detail.seasons ?? []).filter((s) => s.seasonNumber > 0).length;
+  const rows = episodeRows({
+    season,
+    episodes: read2.episodes,
+    states: read2.states,
+    airTimes: read2.times,
+    lock: locks.get(season),
+    same: numberingMatches(read2.states ?? void 0, regular),
+    runtime: runtimeOf(detail)
+  }, ctx, t);
+  const line = seasons.items.find((s) => s.number === season);
+  const detailLine = [line?.detail ?? t("episodeCount", { count: rows.length }), line?.state?.label].filter(Boolean).join(" \xB7 ");
+  return { selected: season, detail: detailLine, rows };
+}
+function seasonEpisodesDocument(tmdbId, season, name, rows, t) {
+  return {
+    contract: VIEW_CONTRACT,
+    open: null,
+    title: seasonName(name, season, t),
+    subtitle: t("episodeCount", { count: rows.length }),
+    state: { title: `tv:${tmdbId}`, season: String(season) },
+    // Ce qui vient bientôt ou descend se relit plus vite.
+    refreshMs: rows.some((r) => r.soon || r.state?.state === "downloading") ? 2e4 : null,
+    toolbar: [],
+    body: [episodeList(rows, t("noEpisodeDates"))]
+  };
+}
+async function seasonView(app, request, ctx) {
+  const query = request.query ?? {};
+  const title = titleParam(query.title);
+  const season = Number(query.season);
+  const t = translator(ctx.lang);
+  if (!title || title.mediaType !== "tv" || !Number.isInteger(season) || season < 0 || season > 200) return toWire(seasonEpisodesDocument(0, 0, void 0, [], t));
+  const fetch2 = selfFetch(app, request);
+  const [read2, show] = await Promise.all([
+    readSeason(fetch2, title.tmdbId, season, ctx.lang),
+    fetch2.get(`/seerr/api/v1/tv/${title.tmdbId}`, { language: ctx.lang, _lang: ctx.lang })
+  ]);
+  const regular = (show?.seasons ?? []).filter((s) => s.seasonNumber > 0).length;
+  const rows = episodeRows({
+    season,
+    episodes: read2.episodes,
+    states: read2.states,
+    airTimes: read2.times,
+    lock: show?.mediaInfo?.seasons?.find((s) => s.seasonNumber === season)?.status,
+    same: numberingMatches(read2.states ?? void 0, regular),
+    runtime: runtimeOf(show)
+  }, ctx, t);
+  return toWire(seasonEpisodesDocument(title.tmdbId, season, read2.name, rows, t));
+}
+
 // server/views/title-route.ts
 async function titleView(app, request, ctx) {
   const query = request.query ?? {};
@@ -18284,6 +18534,20 @@ async function titleView(app, request, ctx) {
   const parts = (collection?.parts ?? []).map((p) => ({ ...p, mediaType: "movie" }));
   const alike = (similar?.results ?? []).map((s) => ({ ...s, mediaType: s.mediaType ?? title.mediaType }));
   const lit = await withChannels(fetch2, titles2, [...parts, ...alike], ctx, t);
+  const locks = seasonLocks(detail.mediaInfo, [...local, ...locked]);
+  const body = titleBody({
+    detail,
+    mediaType: title.mediaType,
+    verdict,
+    episodes,
+    locks,
+    collection: parts,
+    similar: alike
+  }, lit, ctx, t);
+  const raw = text2(query.season, 4);
+  const asked = raw === "" ? Number.NaN : Number(raw);
+  const shown = !body.seasons ? null : body.seasons.items.some((s) => s.number === asked) ? asked : defaultSeason(body.seasons.items, detail.nextEpisodeToAir?.seasonNumber ?? null);
+  const seasonEpisodes = tv && shown !== null && body.seasons ? await loadSeasonEpisodes(fetch2, title.tmdbId, shown, detail, episodes, locks, body.seasons, ctx, t) : null;
   const model = {
     header: titleHeader({
       title,
@@ -18294,90 +18558,18 @@ async function titleView(app, request, ctx) {
       maskedAllowed: titles2.maskedAllowed,
       freeSeasons: pick ? pick.seasons.filter((s) => s.free).length : 0,
       // La bande-annonce, l'hôte la cherche lui-même (catalogue du serveur, TMDB) : le geste est toujours offert.
-      hasTrailer: true
+      hasTrailer: true,
+      marks: titles2.marksOf(`${title.mediaType}:${title.tmdbId}`)
     }, ctx, t),
-    body: titleBody({
-      detail,
-      mediaType: title.mediaType,
-      verdict,
-      episodes,
-      locks: seasonLocks(detail.mediaInfo, [...local, ...locked]),
-      collection: parts,
-      similar: alike
-    }, lit, ctx, t),
-    seasonsForm: pick
+    body,
+    seasonsForm: pick,
+    episodes: seasonEpisodes
   };
   if (query.format === "model") return { view: "title", model };
   const state2 = { title: `${title.mediaType}:${title.tmdbId}` };
   if (locked.length > 0) state2.locked = locked.join(",");
-  return toWire(titleDocument(model.header, model.body, pick, state2));
-}
-
-// server/views/season-episodes.ts
-function daysBetween2(from, to) {
-  return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 864e5);
-}
-function seasonEpisodesDocument(tmdbId, season, name, episodes, states, airTimes, ctx, t) {
-  const today = todayOf(ctx);
-  const items = episodes.map((ep) => {
-    const at = airTimes[`S${season}E${ep.episodeNumber}`] ?? null;
-    const day = localDayFromUtc(at, ctx.timeZone) ?? ep.airDate ?? null;
-    const time = airTimeOf(at, ctx);
-    const date = day ? time ? t("episodeAirTime", { date: shortDate3(day, ctx), time }) : shortDate3(day, ctx) : t("dateTba");
-    const until = day ? daysBetween2(today, day) : -1;
-    const soon = until < 0 ? null : until === 0 ? t("airsToday") : until === 1 ? t("airsTomorrow") : t("airsInDays", { count: until });
-    const status = stateBadge2(stateBadge(episodeStatus(states ?? void 0, season, ep.episodeNumber, ep.airDate), ctx.platform, t));
-    return {
-      id: `e${ep.episodeNumber}`,
-      title: `${ep.episodeNumber}. ${ep.name || t("episodeFallback", { number: ep.episodeNumber })}`,
-      subtitle: date,
-      text: null,
-      image: image(ep.stillPath ? `https://image.tmdb.org/t/p/w300${ep.stillPath}` : null, null),
-      icon: null,
-      badges: [status, soon && !status ? { label: soon, tone: "info" } : null].filter((b) => b !== null),
-      meta: [],
-      logos: [],
-      progress: null,
-      subject: null,
-      open: null,
-      primary: null,
-      actions: [],
-      controls: [],
-      detail: []
-    };
-  });
-  return {
-    contract: VIEW_CONTRACT,
-    open: null,
-    title: seasonName(name, season, t),
-    subtitle: t("episodeCount", { count: episodes.length }),
-    state: { title: `tv:${tmdbId}`, season: String(season) },
-    refreshMs: items.some((i) => i.badges.some((b) => b.tone === "info")) ? 2e4 : null,
-    toolbar: [],
-    body: [{
-      kind: "list",
-      thumb: "square",
-      total: items.length,
-      items,
-      more: null,
-      select: null,
-      empty: { icon: null, title: t("noEpisodeDates"), text: null, action: null }
-    }]
-  };
-}
-async function seasonView(app, request, ctx) {
-  const query = request.query ?? {};
-  const title = titleParam(query.title);
-  const season = Number(query.season);
-  const t = translator(ctx.lang);
-  if (!title || title.mediaType !== "tv" || !Number.isInteger(season) || season < 0 || season > 200) return toWire(seasonEpisodesDocument(0, 0, void 0, [], null, {}, ctx, t));
-  const fetch2 = selfFetch(app, request);
-  const [detail, states, times] = await Promise.all([
-    fetch2.get(`/seerr/api/v1/tv/${title.tmdbId}/season/${season}`, { language: ctx.lang, _lang: ctx.lang }),
-    fetch2.get("/episodes/states", { tmdbId: String(title.tmdbId) }),
-    fetch2.get("/calendar/airtimes", { tmdbId: String(title.tmdbId) })
-  ]);
-  return toWire(seasonEpisodesDocument(title.tmdbId, season, detail?.name, (detail?.episodes ?? []).slice(0, 200), states, times?.times ?? {}, ctx, t));
+  if (seasonEpisodes) state2.season = String(seasonEpisodes.selected);
+  return toWire(titleDocument(model.header, model.body, pick, state2, seasonEpisodes));
 }
 
 // src/components/admin/users/userFilters.ts
@@ -18506,7 +18698,7 @@ var plugin_default = {
   id: "seer",
   name: "Vigie \u2014 Jellyseerr (unofficial)",
   description: "Demandez films et s\xE9ries, suivez leur arriv\xE9e et voyez les prochaines sorties. Se connecte \xE0 votre instance Jellyseerr / Overseerr \u2014 projet ind\xE9pendant, sans affiliation avec Jellyseerr ni Overseerr.",
-  version: "1.31.0",
+  version: "1.32.0",
   author: "Knaox",
   entry: "dist/plugin-seer.iife.js",
   server: "server/index.mjs",
@@ -18641,7 +18833,8 @@ var plugin_default = {
       }
     ],
     imageHosts: [
-      "image.tmdb.org"
+      "image.tmdb.org",
+      "artworks.thetvdb.com"
     ],
     generation: "/sync/state"
   }
