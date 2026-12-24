@@ -7,24 +7,21 @@
  * propre titre. Une vue qui n'a rien à dire répond 404 : elle ne prend aucune place.
  *
  * - `/views/slot/home`  : ce qui arrive, sur l'accueil ;
- * - `/views/slot/title` : ce qui manque au titre d'une fiche — des saisons à demander, la suite d'une saga ;
+ * - `/views/slot/title` : les saisons qui manquent à la série d'une fiche, et qu'on peut demander ;
  * - `/views/badge`      : combien de demandes sont en cours, au bout de la ligne de Vigie.
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { LocalRequestsResponse, SeerProfile, SeerrMovieDetail, SeerrSearchResult, SeerrTvDetail } from "../../src/api/types";
+import type { LocalRequestsResponse, SeerProfile, SeerrTvDetail } from "../../src/api/types";
 import type { ProgressItem } from "../../src/api/types-releases";
 import { countByGroup } from "../../src/requests/requestGroups";
-import { sortParts } from "../../src/utils/collection";
 import { VIEW_CONTRACT } from "./contract/viewContract";
 import type { ViewDocument, ViewGridItem, ViewNode } from "./contract/viewContractNodes";
 import { tmdbImage } from "./format";
 import { requestsStrip } from "./models/discover-strips";
-import { posterCard } from "./models/poster-card";
 import { seasonPick } from "./models/season-pick";
 import { titleParam } from "./params";
 import { action, image } from "./schema/build";
-import { posterGrid } from "./schema/cards-doc";
 import { discoverNodes } from "./schema/discover-doc";
 import { toWire } from "./schema/wire";
 import { loadDetail } from "./seasons-route";
@@ -88,33 +85,11 @@ async function missingSeasons(fetch: ReturnType<typeof selfFetch>, tmdbId: numbe
     children: [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: null }] };
 }
 
-/** Les films d'une saga qui ne sont pas encore là, dans l'ordre où elle se regarde. */
-async function missingParts(fetch: ReturnType<typeof selfFetch>, tmdbId: number, ctx: ViewContext): Promise<ViewNode | null> {
-  const t = translator(ctx.lang);
-  const { detail, restricted } = await loadDetail<SeerrMovieDetail>(fetch, `/seerr/api/v1/movie/${tmdbId}`, ctx.lang);
-  if (!detail?.collection?.id || restricted) return null;
-  const [saga, titles] = await Promise.all([
-    fetch.get<{ parts?: SeerrSearchResult[] }>(`/seerr/api/v1/collection/${detail.collection.id}`, { language: ctx.lang, _lang: ctx.lang }),
-    loadTitleContext(fetch),
-  ]);
-  const parts = sortParts((saga?.parts ?? []).map((part) => ({ ...part, mediaType: "movie" as const })));
-  const here = (part: SeerrSearchResult) => {
-    const state = titles.statusOf(part)?.state;
-    return state === "available" || state === "partial";
-  };
-  const missing = parts.filter((part) => part.id !== tmdbId && !here(part));
-  if (missing.length === 0) return null;
-  const cards = missing.map((item) => posterCard({ item, status: titles.statusOf(item), marks: titles.marksOf(`movie:${item.id}`),
-    caption: null, maskedAllowed: titles.maskedAllowed, quickRequest: true }, ctx.platform, t));
-  return { kind: "section", icon: null, title: detail.collection.name, subtitle: t("slotSaga", { count: missing.length }), collapsed: null,
-    actions: [], children: [posterGrid(cards, true)] };
-}
-
 export async function titleSlot(app: FastifyInstance, request: FastifyRequest, reply: FastifyReply, ctx: ViewContext) {
   const title = titleParam((request.query as Record<string, unknown> | undefined)?.title);
-  if (!title) return nothing(reply);
-  const fetch = selfFetch(app, request);
-  const node = title.mediaType === "tv" ? await missingSeasons(fetch, title.tmdbId, ctx) : await missingParts(fetch, title.tmdbId, ctx);
+  // Un film : l'app dit elle-même les volets de sa saga qui manquent (contrat `titles`).
+  if (!title || title.mediaType !== "tv") return nothing(reply);
+  const node = await missingSeasons(selfFetch(app, request), title.tmdbId, ctx);
   return node ? slot(translator(ctx.lang)("hubTitle"), [node], null) : nothing(reply);
 }
 

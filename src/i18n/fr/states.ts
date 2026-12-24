@@ -22,8 +22,6 @@ export default {
   slotSeasons_one: "Il manque une saison",
   slotSeasons_other: "Il manque {{count}} saisons",
   slotSeasonsHint: "Demandez-les : elles arriveront ici.",
-  slotSaga_one: "Un film de la saga n'est pas encore là",
-  slotSaga_other: "{{count}} films de la saga ne sont pas encore là",
   stDownloadingWeb: "En téléchargement",
   stDownloadingApp: "En route",
   stDownloadingShortWeb: "Téléchargement",
