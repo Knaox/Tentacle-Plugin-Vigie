@@ -47,6 +47,14 @@ test("un film libre se demande ; rien de sorti : « Demander quand même »", ()
   assert.equal(header({ detail: movie({ mediaInfo: { status: 6 } }) }).closedNote, t("maskedRequestClosed"));
 });
 
+test("la fiche d'un titre demandé montre son parcours ; libre ou déjà là, non", () => {
+  const steps = (state: "requested" | "downloading") => header({ status: { state, percent: null } }).journey?.steps.map((s) => s.state);
+  assert.deepEqual(steps("requested"), ["current", "todo", "todo", "todo"]);
+  assert.deepEqual(steps("downloading"), ["done", "current", "todo", "todo"]);
+  assert.equal(header().journey, null);
+  assert.equal(header({ status: { state: "available", percent: null } }).journey, null);
+});
+
 test("la demande d'un film : un clic, sauf s'il y a un profil à choisir", () => {
   const one = [{ id: "hd", name: "HD", targetMediaType: "movie" as const }];
   const two = [...one, { id: "uhd", name: "4K", targetMediaType: "movie" as const }];

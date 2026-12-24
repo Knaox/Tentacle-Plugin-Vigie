@@ -68,6 +68,7 @@ export function titleDocument(h: TitleHeaderModel, b: TitleBodyModel, pick: Seas
     kind: "header", eyebrow: h.eyebrow || null, title: h.name, subtitle: h.originalName, image: image(h.posterUrl, h.name), backdrop: image(h.backdropUrl, h.name),
     meta, text: h.gaps, badges, logos: h.providers.map((p) => ({ label: p.name, image: image(p.logoUrl, p.name) })),
     subject: titleKey(h.title), open: null, actions: [...request, ...h.actions.map((a) => a.id === "seasons" ? { ...action(a), icon: "plus" as const } : action(a))].slice(0, 7),
+    ...(h.journey ? { journey: h.journey } : {}),
   }];
   if (h.closedNote) body.push({ kind: "notice", tone: "neutral", title: null, text: h.closedNote, actions: [] });
   // M-16 : TOUT en pleine largeur, dans l'ordre de la fiche du cœur (`DetailSections`) — plus de colonne de côté

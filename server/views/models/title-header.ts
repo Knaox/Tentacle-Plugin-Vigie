@@ -25,7 +25,9 @@ import type { Translate } from "../text";
 import type { ViewContext } from "../view-context";
 import type { TitleStatus } from "../../../src/utils/title-state";
 import type { TitleMarks } from "../../../src/hub/marks-merge";
+import type { ViewJourney } from "../contract/viewContractNodes";
 import { channelOf } from "./channel";
+import { journeyOf } from "./journey";
 import { markActions } from "./poster-card";
 import { stateBadge } from "./state-badge";
 
@@ -40,6 +42,8 @@ export interface TitleHeaderModel {
   certification: string | null;
   genres: string[];
   state: StateBadgeModel | null;
+  /** Où en est la demande de ce titre, en ruban ; `null` : pas demandé, ou déjà là. */
+  journey: ViewJourney | null;
   gaps: string | null;
   channel: string | null;
   providers: Array<{ name: string; logoUrl: string | null }>;
@@ -120,6 +124,7 @@ export function titleHeader(input: HeaderInput, ctx: ViewContext, t: Translate):
     certification: detail.certification ?? null,
     genres: (detail.genres ?? []).slice(0, 3).map((g) => g.name),
     state: stateBadge(status, ctx.platform, t),
+    journey: here ? null : journeyOf(status?.state, null, ctx, t),
     gaps: status?.state === "partial" ? gapText(gapsFromSeasons(tv?.mediaInfo?.seasons), t, "long") : null,
     channel: verdict && !here ? channelOf(verdict, ctx, t) : null,
     providers: providers.map((p) => ({ name: p.name, logoUrl: tmdbImage(p.logoPath, "w92") })),
