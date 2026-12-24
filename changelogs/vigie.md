@@ -19,6 +19,22 @@ auto-bumpé par le message du commit (`feat`→mineure, `fix`→patch, `!`→maj
 
 ---
 
+## [1.34.0]
+### FR
+- **Mes demandes en mur d'affiches** : une affiche en gris reprend ses couleurs à mesure que le titre arrive, avec son pourcentage, son parcours et l'heure d'arrivée estimée
+- **La fiche d'un titre demandé montre où il en est** : demandé, en route, rangement, chez vous
+- **Des filtres plus clairs**, en pastilles, avec les plateformes les plus connues d'abord et une recherche
+- **Le calendrier en images** : la semaine, la liste ou le mois
+- **Hors de ses pages** : vos demandes en route sur l'accueil, la saison qui manque sur la fiche d'une série, et le nombre de demandes dans la barre (application de bureau et serveur Tentacle 1.60)
+- Une application plus ancienne garde l'affichage d'avant
+### EN
+- **My requests as a wall of posters**: a grey poster gets its colours back as the title arrives, with its percentage, its journey and an estimated time of arrival
+- **A requested title's page shows where it stands**: requested, on the way, being sorted, at home
+- **Clearer filters**, as pills, with the best-known platforms first and a search
+- **The calendar in pictures**: week, list or month
+- **Outside its own pages**: your requests on the way on the home screen, the missing season on a show's page, and the number of requests in the sidebar (Tentacle desktop app and server 1.60)
+- An older app keeps the previous display
+
 ## [1.33.0]
 ### FR
 - **La fiche d'un titre en pleine largeur** dans l'application de bureau : la distribution et les titres similaires ne sont plus coupés ; les saisons se choisissent en pastilles, et la saison ouverte montre ses épisodes — vignette, date et heure, durée, résumé court et état : disponible, en route avec son avancement, demandé, manquant, pas encore sorti…
