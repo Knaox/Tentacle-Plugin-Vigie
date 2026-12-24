@@ -19,6 +19,7 @@ import { seasonsView } from "./seasons-route";
 import { titleView } from "./title-route";
 import { seasonView } from "./season-episodes";
 import { registerActRoute } from "./act-route";
+import { homeSlot, navBadge, titleSlot } from "./slot-route";
 import { registerAdminRoutes, type AdminConfigPort } from "./admin/admin-routes";
 import { adminProfileView, adminSettingsSheet, adminUserView, adminView } from "./admin/admin-view";
 
@@ -48,4 +49,8 @@ export function registerViewRoutes(app: FastifyInstance, db: VigieDb, options?: 
   app.get("/views/season", async (request) => seasonView(app, request, await viewContextOf(request, langOf)));
   app.get("/views/seasons", async (request) => seasonsView(app, request, await viewContextOf(request, langOf)));
   app.get("/views/person", async (request) => personView(app, request, await viewContextOf(request, langOf)));
+  // Hors des pages de Vigie (manifeste : `views.slots`, `views.pages[].badge`).
+  app.get("/views/slot/home", async (request, reply) => homeSlot(app, request, reply, await viewContextOf(request, langOf)));
+  app.get("/views/slot/title", async (request, reply) => titleSlot(app, request, reply, await viewContextOf(request, langOf)));
+  app.get("/views/badge", async (request) => navBadge(app, request));
 }

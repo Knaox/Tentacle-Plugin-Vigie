@@ -129,11 +129,22 @@
     "pages": [
       {
         "nav": "/discover",
-        "view": "/views/hub"
+        "view": "/views/hub",
+        "badge": "/views/badge"
       },
       {
         "nav": "/admin/plugins/seer",
         "view": "/views/admin"
+      }
+    ],
+    "slots": [
+      {
+        "place": "home",
+        "view": "/views/slot/home"
+      },
+      {
+        "place": "title",
+        "view": "/views/slot/title"
       }
     ],
     "imageHosts": [
