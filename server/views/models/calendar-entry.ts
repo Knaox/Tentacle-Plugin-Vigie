@@ -29,6 +29,8 @@ export interface CalendarEntryModel {
   id: string;
   title: string;
   posterUrl: string | null;
+  /** Le fond 16:9 du titre : une colonne de semaine s'en pare. */
+  backdropUrl: string | null;
   /** « S5E1–E8 », « S2E4 », ou le genre de sortie (« Au cinéma »). */
   what: string;
   /** Heure locale de diffusion ; vide si inconnue. */
@@ -60,7 +62,8 @@ export function calendarEntry(
   return {
     id: item.id,
     title: item.title || t("untitled"),
-    posterUrl: tmdbImage(item.posterPath, "w154"),
+    posterUrl: tmdbImage(item.posterPath, ctx.platform === "desktop" ? "w342" : "w154"),
+    backdropUrl: tmdbImage(item.backdropPath, "w780"),
     what: item.kind === "episode"
       ? item.rangeLabel ?? episodeLabel(item.seasonNumber, item.episodeNumber)
       : t(KIND_KEY[item.kind]),

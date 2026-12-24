@@ -52,7 +52,7 @@ export function catalogNodes(page: CatalogPageModel): ViewNode[] {
   nodes.push({ kind: "filters", live: true, resultCount: null, sections: [{ title: null, summary: null, collapsed: false, fields: [field({
     key: page.sort.param, kind: "select", label: page.sort.label, value: page.sort.options.find((o) => o.selected)?.value ?? "",
     options: page.sort.options.map((o) => ({ value: o.value, label: o.label, hint: null, image: null, disabled: false })) })] }] });
-  nodes.push({ kind: "filters", live: false, resultCount: page.total, sections: filterSections(page.filters) });
+  nodes.push({ kind: "filters", look: "chips", live: false, resultCount: page.total, sections: filterSections(page.filters) });
   if (page.pills.length > 0) {
     nodes.push({ kind: "actions", style: "buttons", items: [
       // Un bloc `actions` en garde six : cinq puces, puis « Tout effacer ».

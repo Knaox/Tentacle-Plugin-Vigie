@@ -25,6 +25,7 @@ function event(day: DayModel, e: CalendarEntryModel): ViewCalendarEvent {
     logos: e.providers.map((p) => ({ label: p.name, image: image(p.logoUrl, p.name) })),
     subject: e.open.kind === "view" ? e.open.view.params?.title ?? null : null,
     open: action(e.open),
+    ...(e.backdropUrl ? { backdrop: image(e.backdropUrl, e.title)! } : {}),
   };
 }
 
@@ -36,7 +37,7 @@ export function calendarNodes(page: CalendarPageModel, anchor: string): ViewNode
     // puis la phrase de la portée.
     { kind: "tabs", sticky: false, param: "layout", style: "segmented", align: "end", selected: page.layout.options.find((o) => o.selected)?.value ?? null,
       tabs: page.layout.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null })) },
-    { kind: "filters", live: false, align: "end", resultCount: null, sections: filterSections(page.filters) },
+    { kind: "filters", look: "chips", live: false, align: "end", resultCount: null, sections: filterSections(page.filters) },
     { kind: "text", text: page.scope.hint, style: "caption", tone: "neutral", clamp: null },
   ];
   if (page.building) nodes.push({ kind: "notice", tone: "info", title: null, text: page.building, actions: [] });

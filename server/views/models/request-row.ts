@@ -20,6 +20,8 @@ import type { Translate } from "../text";
 import type { ViewContext } from "../view-context";
 import { requestMenu, requestPrimary, type RequestActionModel } from "./request-actions";
 import { progressModel, seasonProgress, type SeasonProgressModel } from "./request-progress";
+import type { ViewJourney } from "../contract/viewContractNodes";
+import { journeyOf, revealOf } from "./journey";
 import { stateBadge } from "./state-badge";
 
 export interface NextRelease {
@@ -51,6 +53,9 @@ export interface RequestRowModel {
   detail: PhraseModel | null;
   gaps: string | null;
   progress: ProgressModel | null;
+  /** Le ruban d'étapes, et la part de ses couleurs que l'affiche a déjà (`journey.ts`). */
+  journey: ViewJourney | null;
+  reveal: number | null;
   seasons: SeasonProgressModel[];
   /** La dernière erreur, pour une demande en échec. */
   error: string | null;
@@ -82,7 +87,8 @@ export function requestRow(input: RequestRowInput, ctx: ViewContext, t: Translat
   return {
     id: request.id,
     title: request.title || t("untitled"),
-    posterUrl: tmdbImage(request.posterPath, "w185"),
+    // Le bureau en fait un mur d'affiches : une image à leur taille.
+    posterUrl: tmdbImage(request.posterPath, ctx.platform === "desktop" ? "w342" : "w185"),
     subtitle: subtitle(request, t),
     requested: input.showRequester
       ? t("requestedByOn", { name: request.username || "?", date })
@@ -91,6 +97,8 @@ export function requestRow(input: RequestRowInput, ctx: ViewContext, t: Translat
     detail: detail ? { text: t(detail.key, detail.params), tone: detail.tone } : null,
     gaps,
     progress: download ? progressModel(download, progressAt, ctx, t) : null,
+    journey: journeyOf(status?.state, download?.etaSeconds, ctx, t),
+    reveal: revealOf(status?.state, download?.percent ?? status?.percent, input.gaps, request.seasons),
     seasons: download ? seasonProgress(progress?.downloads, request.seasons, progressAt, ctx, t) : [],
     error: request.status === "failed" ? request.lastError : null,
     nextRelease: input.nextRelease

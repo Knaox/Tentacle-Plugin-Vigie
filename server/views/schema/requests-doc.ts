@@ -36,6 +36,9 @@ function row(r: RequestRowModel): ViewListItem {
     detail: r.seasons.map((s): ViewNode => s.progress
       ? { kind: "progress", progress: { ...progress(s.progress)!, label: `${s.label} · ${s.progress.caption}` } }
       : { kind: "text", text: `${s.label} · ${s.waitingLabel ?? ""}`, style: "caption", tone: "neutral", clamp: null }),
+    // L'affiche reprend ses couleurs à mesure qu'elle arrive ; son parcours, en ruban d'étapes.
+    ...(r.reveal !== null ? { reveal: r.reveal } : {}),
+    ...(r.journey ? { journey: r.journey } : {}),
   };
 }
 
@@ -69,7 +72,9 @@ export function requestsNodes(page: RequestsPageModel, t: Translate): ViewNode[]
     nodes.push({
       kind: "section", icon: null, title: section.title, subtitle: String(section.count), collapsed: null,
       actions: section.collapsed ? [stateAction("archived", section.collapsed.label, { archived: "1" }, "secondary")] : [],
-      children: section.rows.length > 0 ? [{ kind: "list", thumb: "poster", total: section.count, items: section.rows.map(row), empty: null, more: null, select }] : [],
+      children: section.rows.length > 0 ? [{ kind: "list", thumb: "poster",
+        // Un mur d'affiches ; les archives restent une liste.
+        look: section.group === "archived" ? "rows" : "wall", total: section.count, items: section.rows.map(row), empty: null, more: null, select }] : [],
     });
   }
   if (page.serverQueue) {

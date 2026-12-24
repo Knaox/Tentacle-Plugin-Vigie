@@ -10,6 +10,13 @@
  */
 export default {
   stRequested: "Requested",
+  // A request's journey, as a ribbon of steps (the app's views).
+  journeyRequested: "Requested",
+  journeyComing: "On its way",
+  journeyFiling: "Being filed",
+  journeyHere: "Here",
+  arrivesAt: "Arrives around {{time}}",
+  arrivesOn: "Arrives {{day}} around {{time}}",
   stDownloadingWeb: "Downloading",
   stDownloadingApp: "On its way",
   stDownloadingShortWeb: "Downloading",

@@ -37,6 +37,7 @@ export function discoverNodes(sections: readonly DiscoverSection[]): ViewNode[] 
           id: tile.id, title: tile.name, subtitle: tile.detail?.text ?? null, image: image(tile.imageUrl, tile.name), badges: [],
           band: stateBand(tile.state), lines: tile.gaps ? [tile.gaps] : [], logos: [], progress: null, rating: null,
           subject: null, open: action(tile.open), primary: null, actions: [],
+          ...(tile.reveal !== null ? { reveal: tile.reveal } : {}),
         }));
         return section(strip.title, strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(strip.seeAll) }], "inbox");
       }

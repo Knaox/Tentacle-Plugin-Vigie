@@ -11,6 +11,13 @@
  */
 export default {
   stRequested: "Demandé",
+  // Le parcours d'une demande, en ruban d'étapes (les vues de l'app).
+  journeyRequested: "Demandé",
+  journeyComing: "En route",
+  journeyFiling: "Rangement",
+  journeyHere: "Chez vous",
+  arrivesAt: "Arrive vers {{time}}",
+  arrivesOn: "Arrive {{day}} vers {{time}}",
   stDownloadingWeb: "En téléchargement",
   stDownloadingApp: "En route",
   stDownloadingShortWeb: "Téléchargement",

@@ -23,6 +23,7 @@ import type { Translate } from "../text";
 import type { ViewContext } from "../view-context";
 import { calendarAsMedia } from "../../../src/utils/as-media";
 import { emptyTitleContext, type TitleContext } from "../sources/title-context";
+import { revealOf } from "./journey";
 import { openTitleSheet, posterCard, type PosterCardModel } from "./poster-card";
 import { stateBadge } from "./state-badge";
 
@@ -35,6 +36,8 @@ export interface RequestTileModel {
   state: StateBadgeModel | null;
   detail: PhraseModel | null;
   gaps: string | null;
+  /** La part de ses couleurs que l'affiche a déjà (`journey.ts`). */
+  reveal: number | null;
   open: ActionModel;
 }
 
@@ -79,6 +82,7 @@ export function requestsStrip(
         imageUrl: tmdbImage(request.posterPath, "w342"),
         state: stateBadge(status, ctx.platform, t),
         detail: detail ? { text: t(detail.key, detail.params), tone: detail.tone } : null,
+        reveal: revealOf(status?.state, progress.get(request.id)?.download?.percent ?? status?.percent),
         gaps: request.mediaType === "tv" ? gapText(restrictGaps(gaps(request.tmdbId), request.seasons), t, "short") : null,
         open: openTitleSheet({ mediaType: request.mediaType, tmdbId: request.tmdbId }, request.title),
       };
