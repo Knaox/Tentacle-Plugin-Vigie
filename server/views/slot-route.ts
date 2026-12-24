@@ -80,7 +80,7 @@ async function missingSeasons(fetch: ReturnType<typeof selfFetch>, tmdbId: numbe
     image: image(tmdbImage(posterOf.get(season.number) ?? detail.posterPath, "w342"), season.name),
     badges: [], band: null, lines: [], logos: [], progress: null, rating: null, subject: null, open: choose, primary: null, actions: [], reveal: 0,
   }));
-  return { kind: "section", icon: null, title: t("slotSeasons", { count: free.length }), subtitle: t("slotSeasonsHint"), collapsed: null,
+  return { kind: "section", icon: null, title: t("slotSeasons", { count: free.length }), subtitle: t("slotSeasonsHint", { count: free.length }), collapsed: null,
     actions: [{ ...choose, icon: "plus" }],
     children: [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: null }] };
 }

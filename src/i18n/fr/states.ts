@@ -21,7 +21,8 @@ export default {
   // Hors des pages de Vigie : une fiche de l'app.
   slotSeasons_one: "Il manque une saison",
   slotSeasons_other: "Il manque {{count}} saisons",
-  slotSeasonsHint: "Demandez-les : elles arriveront ici.",
+  slotSeasonsHint_one: "Demandez-la : elle arrivera ici.",
+  slotSeasonsHint_other: "Demandez-les : elles arriveront ici.",
   stDownloadingWeb: "En téléchargement",
   stDownloadingApp: "En route",
   stDownloadingShortWeb: "Téléchargement",

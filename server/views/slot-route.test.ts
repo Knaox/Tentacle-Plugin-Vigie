@@ -47,6 +47,7 @@ test("une fiche dit la saison qui manque, et l'ouvre ; une série absente ou ent
   const section = read((await get(app, "/views/slot/title?title=tv:7&lang=fr")).json())?.body[0];
   assert.ok(section?.kind === "section" && section.children[0].kind === "grid");
   assert.equal(section.title, "Il manque une saison");
+  assert.equal(section.subtitle, "Demandez-la : elle arrivera ici.");
   const [season] = section.children[0].items;
   assert.equal(season.title, "Saison 2");
   assert.ok(season.open?.do.kind === "view" && season.open.do.path === "/views/seasons" && season.open.do.as === "sheet");

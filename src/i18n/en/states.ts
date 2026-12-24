@@ -20,7 +20,8 @@ export default {
   // Outside Vigie's own pages: a title page of the app.
   slotSeasons_one: "One season is missing",
   slotSeasons_other: "{{count}} seasons are missing",
-  slotSeasonsHint: "Request them: they will show up here.",
+  slotSeasonsHint_one: "Request it: it will show up here.",
+  slotSeasonsHint_other: "Request them: they will show up here.",
   stDownloadingWeb: "Downloading",
   stDownloadingApp: "On its way",
   stDownloadingShortWeb: "Downloading",
