@@ -19,6 +19,16 @@ auto-bumpé par le message du commit (`feat`→mineure, `fix`→patch, `!`→maj
 
 ---
 
+## [1.34.1]
+### FR
+- **Des pages qui s'ouvrent bien plus vite** : Découvrir et la fiche d'un titre arrivent avec l'essentiel, le reste se complète juste après, sans déplacer ce que vous regardez
+- **Une page déjà vue se rouvre aussitôt**, et se met à jour derrière
+- Un service lent (Sonarr, plateformes) ne retient plus toute la page
+### EN
+- **Pages open much faster**: Discover and a title's page arrive with the essentials, the rest fills in right after, without moving what you are looking at
+- **A page you have already seen reopens at once**, and updates behind the scenes
+- A slow service (Sonarr, streaming platforms) no longer holds up the whole page
+
 ## [1.34.0]
 ### FR
 - **Mes demandes en mur d'affiches** : une affiche en gris reprend ses couleurs à mesure que le titre arrive, avec son pourcentage, son parcours et l'heure d'arrivée estimée

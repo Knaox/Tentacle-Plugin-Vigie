@@ -19119,7 +19119,7 @@ var plugin_default = {
   id: "seer",
   name: "Vigie \u2014 Jellyseerr (unofficial)",
   description: "Demandez films et s\xE9ries, suivez leur arriv\xE9e et voyez les prochaines sorties. Se connecte \xE0 votre instance Jellyseerr / Overseerr \u2014 projet ind\xE9pendant, sans affiliation avec Jellyseerr ni Overseerr.",
-  version: "1.33.0",
+  version: "1.34.0",
   author: "Knaox",
   entry: "dist/plugin-seer.iife.js",
   server: "server/index.mjs",
