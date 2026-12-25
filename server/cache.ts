@@ -102,6 +102,8 @@ function refresh<T>(
 /** Écriture directe — pour un producteur de fond qui veut publier son résultat. */
 export function put<T>(key: string, value: T, ttlMs: number, staleMs = 0): void {
   const expires = Date.now() + ttlMs;
+  // Réécrite, elle passe en dernière place : `bound` ne retire que les plus anciennes.
+  store.delete(key);
   store.set(key, { value, expires, stale: expires + staleMs });
 }
 
@@ -117,6 +119,23 @@ export function peek<T>(key: string, allowStale = false): T | undefined {
   if (hit.expires > now) return hit.value;
   if (allowStale && hit.stale > now) return hit.value;
   return undefined;
+}
+
+/**
+ * La valeur est-elle périmée, encore servable, et sur le point d'être relue ? Un rafraîchissement qui vient d'échouer
+ * ne se rejoue pas tout de suite : elle ne va pas changer.
+ */
+export function isStale(key: string): boolean {
+  const hit = store.get(key);
+  const now = Date.now();
+  if (!hit || hit.expires > now || hit.stale <= now) return false;
+  return !hit.failedAt || now - hit.failedAt > REFRESH_BACKOFF_MS;
+}
+
+/** Au plus `max` clés sous ce préfixe : les plus anciennement écrites partent (une réécriture les rajeunit). */
+export function bound(prefix: string, max: number): void {
+  const keys = Array.from(store.keys()).filter((key) => key.startsWith(`${prefix}:`));
+  for (const key of keys.slice(0, Math.max(0, keys.length - max))) store.delete(key);
 }
 
 /** Invalide une clé exacte ou toutes les clés correspondant à un préfixe. */
@@ -143,6 +162,8 @@ export function invalidateRequestCaches(userId?: string | null): void {
   invalidate("seer:rows:everyone");
   invalidate("seer:cal:everyone");
   invalidate("seer:requested:index");
+  // Les fiches gardées pour les vues disent où en est la demande (catalog-kept.ts).
+  for (const key of Array.from(store.keys())) if (/^seer:kept:api\/v1\/(movie|tv)\/\d+\?/.test(key)) store.delete(key);
 }
 
 /** Nettoyage périodique. Borne = `stale`, sinon on effacerait le servable. */

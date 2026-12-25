@@ -63,6 +63,8 @@ export interface DiscoverData {
   requests: RequestsStrip | null;
   week: WeekStrip | null;
   providers: readonly Provider[];
+  /** La semaine au pied de la page, sans rien pousser : elle est venue après les rangées. */
+  weekLast?: boolean;
 }
 
 export function catalogAction(id: string, label: string, params: Record<string, string>): ActionModel {
@@ -108,6 +110,7 @@ export function discoverPage(data: DiscoverData, titles: TitleContext, platform:
   const hero = data.rails.trending.filter((i) => i.mediaType !== "person" && i.backdropPath).slice(0, 6);
   const withLogo = data.providers.filter((p) => p.logoPath).slice(0, 12);
 
+  const week: DiscoverSection | null = data.week ? { kind: "week", strip: data.week } : null;
   const sections: Array<DiscoverSection | null> = [
     hero.length > 0 ? { kind: "hero", label: t("heroLabel"), eyebrow: t("heroEyebrow"), slides: hero.map((i) => heroSlide(i, t)) } : null,
     { kind: "entrances", title: t("browseCatalog"), subtitle: t("browseCatalogHint"), tiles: [
@@ -117,7 +120,7 @@ export function discoverPage(data: DiscoverData, titles: TitleContext, platform:
       catalogAction("filters", t("filtersAdvanced"), { filters: "1" }),
     ] },
     data.requests ? { kind: "requests", strip: data.requests } : null,
-    data.week ? { kind: "week", strip: data.week } : null,
+    data.weekLast ? null : week,
     rail("trending"), rail("movies"), rail("series"),
     withLogo.length > 0 ? { kind: "platforms", title: t("byPlatform"), subtitle: t("byPlatformHint"), tiles: withLogo.map((p) => ({
       label: p.name, logoUrl: tmdbImage(p.logoPath, "w154"), open: catalogAction(`provider-${p.id}`, p.name, { preset: `provider:movies:${p.id}` }),
@@ -126,6 +129,7 @@ export function discoverPage(data: DiscoverData, titles: TitleContext, platform:
     { kind: "genres", title: t("byGenre"), tiles: MOVIE_GENRES.filter((g) => g.id !== 10770).map((g, i) => ({
       label: t(g.key), tone: i % TONES, open: catalogAction(`genre-${g.id}`, t(g.key), { preset: `genre:movie:${g.id}` }),
     })) },
+    data.weekLast ? week : null,
     { kind: "browseAll", action: { ...catalogAction("browseAll", t("browseEverything"), {}), style: "secondary" } },
   ];
   return sections.filter((s): s is DiscoverSection => s !== null && (s.kind !== "rail" || s.cards.length > 0));

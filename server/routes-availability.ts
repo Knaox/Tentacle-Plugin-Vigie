@@ -14,7 +14,7 @@ import type { VigieDb } from "./storage/vigie-db";
 import type { WorkerCfg } from "./seerr-unified";
 import type { TmdbRef } from "./tmdb-cache";
 import { tmdbKey } from "./tmdb-cache";
-import { resolveTmdbMeta, scheduleTmdbBackfill, DEFAULT_REGION } from "./tmdb-resolver";
+import { hasJustFailed, resolveTmdbMeta, scheduleTmdbBackfill, DEFAULT_REGION } from "./tmdb-resolver";
 import { classifyAvailability, type AvailabilityVerdict } from "./availability";
 import { gapsOf, partialSeriesSeasons, type SeriesGaps } from "./series-gaps";
 
@@ -32,6 +32,8 @@ const FETCH_BUDGET = 12;
 interface Body {
   items?: Array<{ mediaType?: string; tmdbId?: number }>;
   region?: string;
+  /** `false` : ce que la mémoire sait, tout de suite ; le reste se remplit en fond (`pending`). */
+  wait?: boolean;
 }
 
 export function registerAvailabilityRoutes(
@@ -63,7 +65,7 @@ export function registerAvailabilityRoutes(
       : DEFAULT_REGION;
 
     const { meta, missing } = await resolveTmdbMeta(db, config, refs, {
-      maxFetch: FETCH_BUDGET,
+      maxFetch: body.wait === false ? 0 : FETCH_BUDGET,
       region,
     });
 
@@ -76,7 +78,7 @@ export function registerAvailabilityRoutes(
       if (m) results.push(classifyAvailability(m));
     }
 
-    return { results, pending: missing.length };
+    return { results, pending: missing.filter((ref) => !hasJustFailed(ref)).length };
   });
 
   /*

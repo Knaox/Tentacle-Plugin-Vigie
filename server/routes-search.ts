@@ -5,7 +5,9 @@
 /*
  *   GET /search           — la recherche du catalogue de Vigie.
  *                           `mode=instant` : l'index seul, en millisecondes ;
- *                           `mode=full` (défaut) : l'index + tout TMDB.
+ *                           `mode=full` (défaut) : l'index + tout TMDB ;
+ *                           `mode=swift` (les vues) : la complète si elle vient
+ *                           vite, sinon l'index — la complète suit.
  *   GET /search/provider  — le contrat générique de la recherche de Tentacle
  *                           (barre globale, bibliothèques). Déclaré dans
  *                           `plugin.json` → `search`. Répond TOUJOURS vite :
@@ -26,13 +28,14 @@
 import type { FastifyInstance } from "fastify";
 import type { VigieDb } from "./storage/vigie-db";
 import type { WorkerCfg } from "./seerr-unified";
-import { fullIfReady, fullSearch, instantSearch, warmSearch, type SearchContext, type SearchOptions } from "./search/service";
+import { fullIfReady, fullSearch, instantSearch, swiftSearch, warmSearch, type SearchContext, type SearchOptions } from "./search/service";
 import { presentHub, presentProvider } from "./search/respond";
 import { genreFacets, providerFacets } from "./search/facets";
 import { titleIndexBuilding } from "./search/title-crawl";
 import { personProvider, readRole } from "./search/person-credits";
 import { collectionProvider } from "./search/collection-parts";
 import { getUser } from "./seerr-unified";
+import { STALE_HEADER } from "./stale-header";
 import { filterHubSearch, filterProviderSearch } from "./policy/search-filter";
 
 const MAX_QUERY = 120;
@@ -88,8 +91,10 @@ export async function registerSearchRoutes(
       showBlocked: query.showBlocked === "1",
       exact: query.exact === "1",
     };
-    const instant = query.mode === "instant";
-    const ranked = instant ? instantSearch(ctx, q, opts) : await fullSearch(ctx, q, opts);
+    const swift = query.mode === "swift" ? await swiftSearch(ctx, q, opts) : null;
+    const instant = query.mode === "instant" || swift?.complete === false;
+    const ranked = swift ?? (instant ? instantSearch(ctx, q, opts) : await fullSearch(ctx, q, opts));
+    if (swift?.complete === false) reply.header(STALE_HEADER, "1");
     const facets = opts.page === 1 && q.trim().length >= 2
       ? [...genreFacets(q, opts.lang), ...(await providerFacets(ctx.cfg, q, opts.lang, !instant))]
       : [];

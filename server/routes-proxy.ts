@@ -16,6 +16,7 @@
 import type { FastifyInstance } from "fastify";
 import { Readable } from "stream";
 import { peek, put } from "./cache";
+import { keptPage, NotAPage } from "./catalog-kept";
 import { parseTagSet } from "./blocklist";
 import { isReadableSeerrPath } from "./proxy-allowlist";
 import { carriesTitles, correctCatalog } from "./live/catalog-correct";
@@ -24,6 +25,7 @@ import {
   type Json, type Query,
 } from "./proxy-upstream";
 import { getUser } from "./seerr-unified";
+import { STALE_HEADER } from "./stale-header";
 import { restrictionFor } from "./policy/content-gate";
 import { servePolicied } from "./policy/proxy-policy";
 
@@ -53,6 +55,18 @@ export function registerProxyRoutes(
     if (restriction) {
       const served = await servePolicied(reply, restriction, getUser(request)?.userId ?? "", { seerrUrl, apiKey, wildcard, query });
       if (served) return reply;
+    }
+
+    // Une vue : la page gardée, partagée entre les comptes (catalog-kept.ts).
+    if (query._keep === "1") {
+      try {
+        const { data, stale } = await keptPage(seerrUrl, apiKey, wildcard, query);
+        if (stale) reply.header(STALE_HEADER, "1");
+        return reply.header("content-type", "application/json").send(correctCatalog(wildcard, data));
+      } catch (err) {
+        const timedOut = err instanceof DOMException && err.name === "TimeoutError";
+        return reply.status(err instanceof NotAPage ? err.status : timedOut ? 504 : 502).send({ message: "Catalogue unavailable" });
+      }
     }
 
     // Surfaces soumises au blocage par tags Jellyseerr.
