@@ -107,6 +107,19 @@ export async function resolveTmdbMeta(
 
 /* ── Remplissage en arrière-plan ─────────────────────────────────── */
 
+/** Une fiche que Jellyseerr n'a pas su rendre n'est pas redemandée avant ce délai. */
+const FAILED_FOR_MS = 10 * 60_000;
+const failedUntil = new Map<string, number>();
+
+/** Cette fiche vient d'échouer : inutile de l'attendre. */
+export function hasJustFailed(ref: TmdbRef, now = Date.now()): boolean {
+  const until = failedUntil.get(tmdbKey(ref));
+  if (until === undefined) return false;
+  if (until > now) return true;
+  failedUntil.delete(tmdbKey(ref));
+  return false;
+}
+
 const backfillQueue = new Set<string>();
 const backfillRefs = new Map<string, TmdbRef>();
 let backfillRunning = false;
@@ -130,7 +143,7 @@ export function scheduleTmdbBackfill(
   if (!cfg) return;
   for (const ref of dedupeRefs(refs)) {
     const k = tmdbKey(ref);
-    if (backfillQueue.has(k)) continue;
+    if (backfillQueue.has(k) || hasJustFailed(ref)) continue;
     backfillQueue.add(k);
     backfillRefs.set(k, ref);
   }
@@ -150,6 +163,7 @@ async function drainBackfill(db: VigieDb, cfg: WorkerCfg, region: string): Promi
     const fetched = await mapLimit(refs, 4, (ref) => fetchOnce(cfg, ref, region));
     const ok = fetched.filter((m): m is TmdbMeta => m !== null);
     if (ok.length > 0) await upsertTmdbMetaBulk(db, ok).catch(() => {});
+    refs.forEach((ref, i) => { if (fetched[i] === null) failedUntil.set(tmdbKey(ref), Date.now() + FAILED_FOR_MS); });
 
     for (const k of batch) {
       backfillQueue.delete(k);

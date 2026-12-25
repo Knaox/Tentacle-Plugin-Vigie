@@ -224,26 +224,29 @@ export function registerCalendarRoutes(
         const merged = new Map<number, { id: number; name: string; logoPath: string | null }>();
         let pannes = 0;
 
-        for (const path of ["tv", "movies"] as const) {
-          try {
-            const res = await fetch(
-              `${config.seerrUrl}/api/v1/watchproviders/${path}?watchRegion=${region}`,
-              { headers: { "X-Api-Key": config.seerrApiKey }, signal: AbortSignal.timeout(10_000) },
-            );
-            if (!res.ok) throw new Error(`watchproviders/${path} → ${res.status}`);
-            const data = (await res.json()) as Array<{ id?: number; name?: string; logoPath?: string }>;
-            for (const p of Array.isArray(data) ? data : []) {
-              if (typeof p.id !== "number" || !p.name || merged.has(p.id)) continue;
-              merged.set(p.id, { id: p.id, name: p.name, logoPath: p.logoPath ?? null });
-            }
-          } catch { pannes++; /* un catalogue indisponible ne doit pas vider l'autre */ }
+        const read = async (path: "tv" | "movies") => {
+          const res = await fetch(
+            `${config.seerrUrl}/api/v1/watchproviders/${path}?watchRegion=${region}`,
+            { headers: { "X-Api-Key": config.seerrApiKey }, signal: AbortSignal.timeout(10_000) },
+          );
+          if (!res.ok) throw new Error(`watchproviders/${path} → ${res.status}`);
+          return (await res.json()) as Array<{ id?: number; name?: string; logoPath?: string }>;
+        };
+        // Ensemble ; les séries d'abord dans la fusion. Un catalogue indisponible ne doit pas vider l'autre.
+        for (const catalogue of await Promise.allSettled([read("tv"), read("movies")])) {
+          if (catalogue.status === "rejected") { pannes++; continue; }
+          for (const p of Array.isArray(catalogue.value) ? catalogue.value : []) {
+            if (typeof p.id !== "number" || !p.name || merged.has(p.id)) continue;
+            merged.set(p.id, { id: p.id, name: p.name, logoPath: p.logoPath ?? null });
+          }
         }
         // Les DEUX catalogues muets = panne : lever, ne pas graver un sélecteur
         // de plateformes vide pour vingt-quatre heures.
         if (pannes === 2) throw new Error("watchproviders : aucun catalogue ne répond");
 
         return { results: Array.from(merged.values()) };
-      });
+        // La liste de la veille se rend le temps de relire celle du jour.
+      }, { staleMs: 7 * 24 * 3_600_000 });
     } catch {
       // Réponse vide NON cachée : le prochain ouvrage du filtre retentera.
       return { results: [] };
