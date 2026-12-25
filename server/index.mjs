@@ -638,6 +638,7 @@ function refresh(key, ttlMs, loader, opts) {
 }
 function put(key, value2, ttlMs, staleMs = 0) {
   const expires = Date.now() + ttlMs;
+  store.delete(key);
   store.set(key, { value: value2, expires, stale: expires + staleMs });
 }
 function peek(key, allowStale = false) {
@@ -647,6 +648,16 @@ function peek(key, allowStale = false) {
   if (hit.expires > now) return hit.value;
   if (allowStale && hit.stale > now) return hit.value;
   return void 0;
+}
+function isStale(key) {
+  const hit = store.get(key);
+  const now = Date.now();
+  if (!hit || hit.expires > now || hit.stale <= now) return false;
+  return !hit.failedAt || now - hit.failedAt > REFRESH_BACKOFF_MS;
+}
+function bound(prefix, max) {
+  const keys2 = Array.from(store.keys()).filter((key) => key.startsWith(`${prefix}:`));
+  for (const key of keys2.slice(0, Math.max(0, keys2.length - max))) store.delete(key);
 }
 function invalidate(prefix) {
   for (const key of Array.from(store.keys())) {
@@ -660,6 +671,7 @@ function invalidateRequestCaches(userId) {
   invalidate("seer:rows:everyone");
   invalidate("seer:cal:everyone");
   invalidate("seer:requested:index");
+  for (const key of Array.from(store.keys())) if (/^seer:kept:api\/v1\/(movie|tv)\/\d+\?/.test(key)) store.delete(key);
 }
 setInterval(() => {
   const now = Date.now();
@@ -3619,12 +3631,12 @@ async function unmonitorRadarrMovieWithFile(server, movieId) {
     const movie = await res.json();
     if (!movie.hasFile) return "no-file";
     if (movie.monitored === false) return "unmonitored";
-    const put2 = await arrFetch(server, `/api/v3/movie/${movieId}`, {
+    const put3 = await arrFetch(server, `/api/v3/movie/${movieId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...movie, monitored: false })
     });
-    return put2.ok ? "unmonitored" : "failed";
+    return put3.ok ? "unmonitored" : "failed";
   } catch (err) {
     console.warn(`[ArrService] unmonitorRadarrMovieWithFile #${movieId} failed:`, err);
     return "failed";
@@ -3734,20 +3746,20 @@ async function reconcileSeerrSeasons(db, config, tmdbId, removedSeasons, options
     if (remaining.length === 0) {
       await deleteSeerrRequest(db, config, tmdbId, req.id, seasons);
     } else {
-      const put2 = await fetch(`${config.seerrUrl}/api/v1/request/${req.id}`, {
+      const put3 = await fetch(`${config.seerrUrl}/api/v1/request/${req.id}`, {
         method: "PUT",
         headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify({ mediaType: "tv", seasons: remaining }),
         signal: AbortSignal.timeout(1e4)
       });
-      if (put2.status === 409 && options.lockedGoesWhole) {
+      if (put3.status === 409 && options.lockedGoesWhole) {
         console.log(
           `[SeerReconcile] tv#${tmdbId} : Jellyseerr ne modifie plus la demande #${req.id} (statut ${req.status}) \u2014 supprim\xE9e en entier pour que S${seasons.filter((n) => removed.has(n)).join(", S")} se redemande(nt)`
         );
         await deleteSeerrRequest(db, config, tmdbId, req.id, seasons);
         continue;
       }
-      await afterPut(db, tmdbId, req, seasons, remaining, put2);
+      await afterPut(db, tmdbId, req, seasons, remaining, put3);
     }
   }
 }
@@ -3763,14 +3775,14 @@ async function deleteSeerrRequest(db, config, tmdbId, requestId, seasons) {
   await db.execute(`DELETE FROM seer_requests WHERE seerr_request_id = ?`, requestId);
   console.log(`[SeerReconcile] tv#${tmdbId} : demande Jellyseerr #${requestId} supprim\xE9e (S${seasons.join(", S")} retir\xE9es)`);
 }
-async function afterPut(db, tmdbId, req, seasons, remaining, put2) {
-  if (put2.status === 409) {
+async function afterPut(db, tmdbId, req, seasons, remaining, put3) {
+  if (put3.status === 409) {
     console.log(
       `[SeerReconcile] tv#${tmdbId} : Jellyseerr ne modifie plus la demande #${req.id} (statut ${req.status}) \u2014 S${seasons.join(", S")} y restent list\xE9es`
     );
-  } else if (!put2.ok && put2.status !== 404) {
-    const text3 = await put2.text().catch(() => "");
-    throw new Error(`Jellyseerr PUT /request/${req.id} returned ${put2.status} ${text3.slice(0, 200)}`);
+  } else if (!put3.ok && put3.status !== 404) {
+    const text3 = await put3.text().catch(() => "");
+    throw new Error(`Jellyseerr PUT /request/${req.id} returned ${put3.status} ${text3.slice(0, 200)}`);
   } else {
     console.log(`[SeerReconcile] tv#${tmdbId} : demande Jellyseerr #${req.id} r\xE9duite aux saisons S${remaining.join(", S")}`);
   }
@@ -4809,6 +4821,15 @@ async function resolveTmdbMeta(db, cfg, refs, opts = {}) {
   }
   return { meta, missing: unique.filter((r) => !meta.has(tmdbKey(r))) };
 }
+var FAILED_FOR_MS = 10 * 6e4;
+var failedUntil = /* @__PURE__ */ new Map();
+function hasJustFailed(ref, now = Date.now()) {
+  const until = failedUntil.get(tmdbKey(ref));
+  if (until === void 0) return false;
+  if (until > now) return true;
+  failedUntil.delete(tmdbKey(ref));
+  return false;
+}
 var backfillQueue = /* @__PURE__ */ new Set();
 var backfillRefs = /* @__PURE__ */ new Map();
 var backfillRunning = false;
@@ -4819,7 +4840,7 @@ function scheduleTmdbBackfill(db, cfg, refs, region = DEFAULT_REGION) {
   if (!cfg) return;
   for (const ref of dedupeRefs(refs)) {
     const k = tmdbKey(ref);
-    if (backfillQueue.has(k)) continue;
+    if (backfillQueue.has(k) || hasJustFailed(ref)) continue;
     backfillQueue.add(k);
     backfillRefs.set(k, ref);
   }
@@ -4837,6 +4858,9 @@ async function drainBackfill(db, cfg, region) {
     const fetched = await mapLimit(refs, 4, (ref) => fetchOnce(cfg, ref, region));
     const ok = fetched.filter((m) => m !== null);
     if (ok.length > 0) await upsertTmdbMetaBulk(db, ok).catch(() => {
+    });
+    refs.forEach((ref, i) => {
+      if (fetched[i] === null) failedUntil.set(tmdbKey(ref), Date.now() + FAILED_FOR_MS);
     });
     for (const k of batch) {
       backfillQueue.delete(k);
@@ -8033,7 +8057,7 @@ function registerAvailabilityRoutes(app, db, getWorkerConfig2) {
     const config = await getWorkerConfig2();
     const region = typeof body.region === "string" && /^[a-z]{2}$/i.test(body.region) ? body.region.toUpperCase() : DEFAULT_REGION;
     const { meta, missing } = await resolveTmdbMeta(db, config, refs, {
-      maxFetch: FETCH_BUDGET,
+      maxFetch: body.wait === false ? 0 : FETCH_BUDGET,
       region
     });
     if (missing.length > 0) scheduleTmdbBackfill(db, config, missing, region);
@@ -8042,7 +8066,7 @@ function registerAvailabilityRoutes(app, db, getWorkerConfig2) {
       const m = meta.get(tmdbKey(ref));
       if (m) results.push(classifyAvailability(m));
     }
-    return { results, pending: missing.length };
+    return { results, pending: missing.filter((ref) => !hasJustFailed(ref)).length };
   });
   app.get("/series/gaps", async () => {
     const seasons = await partialSeriesSeasons(await getWorkerConfig2());
@@ -9208,25 +9232,27 @@ function registerCalendarRoutes(app, db, getWorkerConfig2) {
       return await cached(`seer:providers:all:${region}`, 24 * 36e5, async () => {
         const merged = /* @__PURE__ */ new Map();
         let pannes = 0;
-        for (const path of ["tv", "movies"]) {
-          try {
-            const res = await fetch(
-              `${config.seerrUrl}/api/v1/watchproviders/${path}?watchRegion=${region}`,
-              { headers: { "X-Api-Key": config.seerrApiKey }, signal: AbortSignal.timeout(1e4) }
-            );
-            if (!res.ok) throw new Error(`watchproviders/${path} \u2192 ${res.status}`);
-            const data = await res.json();
-            for (const p of Array.isArray(data) ? data : []) {
-              if (typeof p.id !== "number" || !p.name || merged.has(p.id)) continue;
-              merged.set(p.id, { id: p.id, name: p.name, logoPath: p.logoPath ?? null });
-            }
-          } catch {
+        const read2 = async (path) => {
+          const res = await fetch(
+            `${config.seerrUrl}/api/v1/watchproviders/${path}?watchRegion=${region}`,
+            { headers: { "X-Api-Key": config.seerrApiKey }, signal: AbortSignal.timeout(1e4) }
+          );
+          if (!res.ok) throw new Error(`watchproviders/${path} \u2192 ${res.status}`);
+          return await res.json();
+        };
+        for (const catalogue of await Promise.allSettled([read2("tv"), read2("movies")])) {
+          if (catalogue.status === "rejected") {
             pannes++;
+            continue;
+          }
+          for (const p of Array.isArray(catalogue.value) ? catalogue.value : []) {
+            if (typeof p.id !== "number" || !p.name || merged.has(p.id)) continue;
+            merged.set(p.id, { id: p.id, name: p.name, logoPath: p.logoPath ?? null });
           }
         }
         if (pannes === 2) throw new Error("watchproviders : aucun catalogue ne r\xE9pond");
         return { results: Array.from(merged.values()) };
-      });
+      }, { staleMs: 7 * 24 * 36e5 });
     } catch {
       return { results: [] };
     }
@@ -9441,114 +9467,6 @@ function registerVendorRoutes(app, pluginDir) {
 // server/routes-proxy.ts
 import { Readable } from "stream";
 
-// server/proxy-allowlist.ts
-var READABLE = [
-  /^api\/v1\/discover\/(movies|tv)(\/[\w-]+)*$/,
-  /^api\/v1\/discover\/trending$/,
-  /^api\/v1\/search$/,
-  /^api\/v1\/(movie|tv)\/\d+(\/similar)?$/,
-  /^api\/v1\/tv\/\d+\/season\/\d+$/,
-  /^api\/v1\/person\/\d+(\/combined_credits)?$/,
-  /^api\/v1\/collection\/\d+$/
-];
-function isReadableSeerrPath(method, path) {
-  return (method === "GET" || method === "HEAD") && READABLE.some((re) => re.test(path));
-}
-
-// server/live/media-info.ts
-function requestFacts(info) {
-  if (!info || !Array.isArray(info.requests)) return void 0;
-  return info.requests.filter((r) => typeof r?.status === "number").map((r) => ({
-    status: r.status,
-    is4k: r.is4k === true,
-    seasons: (r.seasons ?? []).map((s) => s?.seasonNumber).filter((n) => typeof n === "number"),
-    createdAt: typeof r.createdAt === "string" ? r.createdAt : null
-  }));
-}
-function correctMediaInfo(mediaType, tmdbId, info) {
-  const source2 = info ?? void 0;
-  const facts = factsFor(mediaType, tmdbId, {
-    requests: requestFacts(source2),
-    downloading: Array.isArray(source2?.downloadStatus) && source2.downloadStatus.length > 0
-  });
-  const status = correctMediaStatus(mediaType, source2?.status, facts);
-  let seasons = source2?.seasons;
-  if (mediaType === "tv" && Array.isArray(seasons)) {
-    let touched = false;
-    const next = seasons.map((s) => {
-      if (typeof s?.seasonNumber !== "number") return s;
-      const corrected = correctSeasonStatus(s.seasonNumber, s.status, facts);
-      if (corrected === s.status) return s;
-      touched = true;
-      return { ...s, status: corrected };
-    });
-    if (touched) seasons = next;
-  }
-  const gone = facts.library.state === "gone";
-  const dropItem = gone && source2?.jellyfinMediaId != null;
-  if (status === source2?.status && seasons === source2?.seasons && !dropItem) return source2;
-  if (!source2) return status === void 0 ? void 0 : { status };
-  return {
-    ...source2,
-    status,
-    ...seasons !== source2.seasons ? { seasons } : {},
-    ...dropItem ? { jellyfinMediaId: null } : {}
-  };
-}
-function withCorrectedInfo(mediaType, tmdbId, detail) {
-  const info = correctMediaInfo(mediaType, tmdbId, detail.mediaInfo ?? void 0);
-  return info === detail.mediaInfo ? detail : { ...detail, mediaInfo: info };
-}
-function correctListItem(item, fallbackType) {
-  const type = item?.mediaType === "movie" || item?.mediaType === "tv" ? item.mediaType : fallbackType;
-  const id = Number(item?.id);
-  if (!type || !Number.isSafeInteger(id) || id <= 0) return item;
-  const info = correctMediaInfo(type, id, item.mediaInfo);
-  return info === item.mediaInfo ? item : { ...item, mediaInfo: info };
-}
-
-// server/live/catalog-correct.ts
-var DETAIL = /^api\/v1\/(movie|tv)\/(\d+)$/;
-var SIMILAR = /^api\/v1\/(movie|tv)\/\d+\/similar$/;
-var DISCOVER = /^api\/v1\/discover\/(movies|tv)(\/|$)/;
-function carriesTitles(path) {
-  return DETAIL.test(path) || SIMILAR.test(path) || DISCOVER.test(path) || /^api\/v1\/discover\/trending$/.test(path) || /^api\/v1\/search$/.test(path) || /^api\/v1\/collection\/\d+$/.test(path) || /^api\/v1\/person\/\d+\/combined_credits$/.test(path);
-}
-function mapList(list, fallback) {
-  if (!Array.isArray(list)) return { list, changed: false };
-  let changed = false;
-  const next = list.map((item) => {
-    if (!item || typeof item !== "object") return item;
-    const fixed = correctListItem(item, fallback);
-    if (fixed !== item) changed = true;
-    return fixed;
-  });
-  return { list: changed ? next : list, changed };
-}
-function correctCatalog(path, data) {
-  if (!data || typeof data !== "object" || Array.isArray(data)) return data;
-  const page = data;
-  const detail = DETAIL.exec(path);
-  if (detail) {
-    const type = detail[1];
-    const info = correctMediaInfo(type, Number(detail[2]), page.mediaInfo);
-    return info === page.mediaInfo ? data : { ...page, mediaInfo: info };
-  }
-  const similar = SIMILAR.exec(path);
-  const discover2 = DISCOVER.exec(path);
-  const fallback = similar ? similar[1] : discover2 ? discover2[1] === "movies" ? "movie" : "tv" : void 0;
-  const out = { ...page };
-  let changed = false;
-  for (const [field5, type] of [["results", fallback], ["parts", "movie"], ["cast", void 0], ["crew", void 0]]) {
-    const r = mapList(page[field5], type);
-    if (r.changed) {
-      out[field5] = r.list;
-      changed = true;
-    }
-  }
-  return changed ? out : data;
-}
-
 // server/proxy-upstream.ts
 var PROXY_TTL_MS = 5 * 6e4;
 function surfaceOf(wildcard, query) {
@@ -9624,6 +9542,162 @@ async function readCatalogJson(seerrUrl2, apiKey, wildcard, query) {
   return { status: response.status, data };
 }
 
+// server/catalog-kept.ts
+var MINUTE = 6e4;
+var HOUR = 60 * MINUTE;
+var DETAIL = /^api\/v1\/(movie|tv)\/\d+$/;
+var MAX_PAGES3 = 400;
+var PREFIX = "seer:kept";
+function lifeOf(path, query) {
+  if (DETAIL.test(path)) return { freshMs: MINUTE, staleMs: 30 * MINUTE };
+  if (/\/season\/\d+$/.test(path)) return { freshMs: 30 * MINUTE, staleMs: 12 * HOUR };
+  if (/^api\/v1\/(collection\/|person\/|(movie|tv)\/\d+\/similar$)/.test(path)) return { freshMs: 10 * MINUTE, staleMs: 6 * HOUR };
+  if (path.startsWith("api/v1/discover/") && (query.page ?? "1") === "1") return { freshMs: PROXY_TTL_MS, staleMs: 12 * HOUR };
+  return { freshMs: PROXY_TTL_MS, staleMs: 10 * MINUTE };
+}
+function upstreamQuery(query) {
+  const { _keep, _fresh, ...rest } = query;
+  return rest;
+}
+function keptKey(path, query) {
+  const params = Object.entries(upstreamQuery(query)).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  return `${PREFIX}:${path}?${params.map(([k, v]) => `${k}=${v}`).join("&")}`;
+}
+var NotAPage = class extends Error {
+  constructor(status) {
+    super(`catalogue : ${status}`);
+    this.status = status;
+  }
+};
+async function keptPage(seerrUrl2, apiKey, path, query) {
+  const [key, life] = [keptKey(path, query), lifeOf(path, query)];
+  const load = async () => {
+    const { status, data: data2 } = await readCatalogJson(seerrUrl2, apiKey, path, upstreamQuery(query));
+    if (!data2) throw new NotAPage(status);
+    return data2;
+  };
+  if (query._fresh === "1" && DETAIL.test(path)) {
+    const data2 = await load();
+    put(key, data2, life.freshMs, life.staleMs);
+    return { data: data2, stale: false };
+  }
+  const stale = isStale(key);
+  const data = await cached(key, life.freshMs, load, { staleMs: life.staleMs });
+  bound(PREFIX, MAX_PAGES3);
+  return { data, stale };
+}
+
+// server/proxy-allowlist.ts
+var READABLE = [
+  /^api\/v1\/discover\/(movies|tv)(\/[\w-]+)*$/,
+  /^api\/v1\/discover\/trending$/,
+  /^api\/v1\/search$/,
+  /^api\/v1\/(movie|tv)\/\d+(\/similar)?$/,
+  /^api\/v1\/tv\/\d+\/season\/\d+$/,
+  /^api\/v1\/person\/\d+(\/combined_credits)?$/,
+  /^api\/v1\/collection\/\d+$/
+];
+function isReadableSeerrPath(method, path) {
+  return (method === "GET" || method === "HEAD") && READABLE.some((re) => re.test(path));
+}
+
+// server/live/media-info.ts
+function requestFacts(info) {
+  if (!info || !Array.isArray(info.requests)) return void 0;
+  return info.requests.filter((r) => typeof r?.status === "number").map((r) => ({
+    status: r.status,
+    is4k: r.is4k === true,
+    seasons: (r.seasons ?? []).map((s) => s?.seasonNumber).filter((n) => typeof n === "number"),
+    createdAt: typeof r.createdAt === "string" ? r.createdAt : null
+  }));
+}
+function correctMediaInfo(mediaType, tmdbId, info) {
+  const source2 = info ?? void 0;
+  const facts = factsFor(mediaType, tmdbId, {
+    requests: requestFacts(source2),
+    downloading: Array.isArray(source2?.downloadStatus) && source2.downloadStatus.length > 0
+  });
+  const status = correctMediaStatus(mediaType, source2?.status, facts);
+  let seasons = source2?.seasons;
+  if (mediaType === "tv" && Array.isArray(seasons)) {
+    let touched = false;
+    const next = seasons.map((s) => {
+      if (typeof s?.seasonNumber !== "number") return s;
+      const corrected = correctSeasonStatus(s.seasonNumber, s.status, facts);
+      if (corrected === s.status) return s;
+      touched = true;
+      return { ...s, status: corrected };
+    });
+    if (touched) seasons = next;
+  }
+  const gone = facts.library.state === "gone";
+  const dropItem = gone && source2?.jellyfinMediaId != null;
+  if (status === source2?.status && seasons === source2?.seasons && !dropItem) return source2;
+  if (!source2) return status === void 0 ? void 0 : { status };
+  return {
+    ...source2,
+    status,
+    ...seasons !== source2.seasons ? { seasons } : {},
+    ...dropItem ? { jellyfinMediaId: null } : {}
+  };
+}
+function withCorrectedInfo(mediaType, tmdbId, detail) {
+  const info = correctMediaInfo(mediaType, tmdbId, detail.mediaInfo ?? void 0);
+  return info === detail.mediaInfo ? detail : { ...detail, mediaInfo: info };
+}
+function correctListItem(item, fallbackType) {
+  const type = item?.mediaType === "movie" || item?.mediaType === "tv" ? item.mediaType : fallbackType;
+  const id = Number(item?.id);
+  if (!type || !Number.isSafeInteger(id) || id <= 0) return item;
+  const info = correctMediaInfo(type, id, item.mediaInfo);
+  return info === item.mediaInfo ? item : { ...item, mediaInfo: info };
+}
+
+// server/live/catalog-correct.ts
+var DETAIL2 = /^api\/v1\/(movie|tv)\/(\d+)$/;
+var SIMILAR = /^api\/v1\/(movie|tv)\/\d+\/similar$/;
+var DISCOVER = /^api\/v1\/discover\/(movies|tv)(\/|$)/;
+function carriesTitles(path) {
+  return DETAIL2.test(path) || SIMILAR.test(path) || DISCOVER.test(path) || /^api\/v1\/discover\/trending$/.test(path) || /^api\/v1\/search$/.test(path) || /^api\/v1\/collection\/\d+$/.test(path) || /^api\/v1\/person\/\d+\/combined_credits$/.test(path);
+}
+function mapList(list, fallback) {
+  if (!Array.isArray(list)) return { list, changed: false };
+  let changed = false;
+  const next = list.map((item) => {
+    if (!item || typeof item !== "object") return item;
+    const fixed = correctListItem(item, fallback);
+    if (fixed !== item) changed = true;
+    return fixed;
+  });
+  return { list: changed ? next : list, changed };
+}
+function correctCatalog(path, data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return data;
+  const page = data;
+  const detail = DETAIL2.exec(path);
+  if (detail) {
+    const type = detail[1];
+    const info = correctMediaInfo(type, Number(detail[2]), page.mediaInfo);
+    return info === page.mediaInfo ? data : { ...page, mediaInfo: info };
+  }
+  const similar = SIMILAR.exec(path);
+  const discover2 = DISCOVER.exec(path);
+  const fallback = similar ? similar[1] : discover2 ? discover2[1] === "movies" ? "movie" : "tv" : void 0;
+  const out = { ...page };
+  let changed = false;
+  for (const [field5, type] of [["results", fallback], ["parts", "movie"], ["cast", void 0], ["crew", void 0]]) {
+    const r = mapList(page[field5], type);
+    if (r.changed) {
+      out[field5] = r.list;
+      changed = true;
+    }
+  }
+  return changed ? out : data;
+}
+
+// server/stale-header.ts
+var STALE_HEADER = "x-vigie-stale";
+
 // server/policy/dense-pages.ts
 var DENSE_PAGE_SIZE = 20;
 var SCAN_BUDGET = 8;
@@ -9679,7 +9753,7 @@ async function densePage(key, page, load, keep2) {
 }
 
 // server/policy/proxy-policy.ts
-var DETAIL2 = /^api\/v1\/(movie|tv)\/(\d+)$/;
+var DETAIL3 = /^api\/v1\/(movie|tv)\/(\d+)$/;
 var SEASON2 = /^api\/v1\/tv\/(\d+)\/season\/\d+$/;
 var DISCOVER2 = /^api\/v1\/discover\/(movies|tv)(\/|$)/;
 var SIMILAR2 = /^api\/v1\/(movie|tv)\/\d+\/similar$/;
@@ -9738,7 +9812,7 @@ async function servePaged(reply, r, userId, t) {
   sendJson(reply, 200, t.wildcard, outcome.data);
 }
 async function servePolicied(reply, r, userId, t) {
-  const detail = DETAIL2.exec(t.wildcard);
+  const detail = DETAIL3.exec(t.wildcard);
   const season = SEASON2.exec(t.wildcard);
   if (detail || season) {
     const title = detail ? { mediaType: detail[1], tmdbId: Number(detail[2]) } : { mediaType: "tv", tmdbId: Number(season[1]) };
@@ -9787,6 +9861,16 @@ function registerProxyRoutes(app, getConfig) {
     if (restriction) {
       const served = await servePolicied(reply, restriction, getUser(request)?.userId ?? "", { seerrUrl: seerrUrl2, apiKey, wildcard, query });
       if (served) return reply;
+    }
+    if (query._keep === "1") {
+      try {
+        const { data, stale } = await keptPage(seerrUrl2, apiKey, wildcard, query);
+        if (stale) reply.header(STALE_HEADER, "1");
+        return reply.header("content-type", "application/json").send(correctCatalog(wildcard, data));
+      } catch (err) {
+        const timedOut = err instanceof DOMException && err.name === "TimeoutError";
+        return reply.status(err instanceof NotAPage ? err.status : timedOut ? 504 : 502).send({ message: "Catalogue unavailable" });
+      }
     }
     const surface = surfaceOf(wildcard, query);
     const blocklistedTags = await blockedTagsFor(seerrUrl2, apiKey, request.method, surface);
@@ -10726,6 +10810,21 @@ function fullIfReady(ctx, q, opts) {
   void fullSearch(ctx, q, opts).catch(() => void 0);
   return void 0;
 }
+var SWIFT_MS = 450;
+var SWIFT_LEAST = 3;
+async function swiftSearch(ctx, q, opts) {
+  const full = fullSearch(ctx, q, opts);
+  let timer3;
+  const late = new Promise((ok) => {
+    timer3 = setTimeout(() => ok(null), SWIFT_MS);
+  });
+  const first = await Promise.race([full, late]).finally(() => clearTimeout(timer3));
+  if (first) return first;
+  const instant = instantSearch(ctx, q, opts);
+  if (instant.media.length < SWIFT_LEAST) return full;
+  full.catch(() => void 0);
+  return instant;
+}
 
 // server/titles/title-state.ts
 var MAX_TITLE_KEYS = 60;
@@ -11325,8 +11424,10 @@ async function registerSearchRoutes(app, db, getWorkerConfig2) {
       showBlocked: query.showBlocked === "1",
       exact: query.exact === "1"
     };
-    const instant = query.mode === "instant";
-    const ranked = instant ? instantSearch(ctx, q, opts) : await fullSearch(ctx, q, opts);
+    const swift = query.mode === "swift" ? await swiftSearch(ctx, q, opts) : null;
+    const instant = query.mode === "instant" || swift?.complete === false;
+    const ranked = swift ?? (instant ? instantSearch(ctx, q, opts) : await fullSearch(ctx, q, opts));
+    if (swift?.complete === false) reply.header(STALE_HEADER, "1");
     const facets = opts.page === 1 && q.trim().length >= 2 ? [...genreFacets(q, opts.lang), ...await providerFacets(ctx.cfg, q, opts.lang, !instant)] : [];
     const res = presentHub(ranked, opts.page, facets, titleIndexBuilding(), startedAt, opts.showBlocked);
     return filterHubSearch(getUser(request).userId, res);
@@ -13343,6 +13444,18 @@ var hub_default = {
 // src/i18n/fr/states.ts
 var states_default = {
   stRequested: "Demand\xE9",
+  // Le parcours d'une demande, en ruban d'étapes (les vues de l'app).
+  journeyRequested: "Demand\xE9",
+  journeyComing: "En route",
+  journeyFiling: "Rangement",
+  journeyHere: "Chez vous",
+  arrivesAt: "Arrive vers {{time}}",
+  arrivesOn: "Arrive {{day}} vers {{time}}",
+  // Hors des pages de Vigie : une fiche de l'app.
+  slotSeasons_one: "Il manque une saison",
+  slotSeasons_other: "Il manque {{count}} saisons",
+  slotSeasonsHint_one: "Demandez-la : elle arrivera ici.",
+  slotSeasonsHint_other: "Demandez-les : elles arriveront ici.",
   stDownloadingWeb: "En t\xE9l\xE9chargement",
   stDownloadingApp: "En route",
   stDownloadingShortWeb: "T\xE9l\xE9chargement",
@@ -14424,6 +14537,18 @@ var hub_default2 = {
 // src/i18n/en/states.ts
 var states_default2 = {
   stRequested: "Requested",
+  // A request's journey, as a ribbon of steps (the app's views).
+  journeyRequested: "Requested",
+  journeyComing: "On its way",
+  journeyFiling: "Being filed",
+  journeyHere: "Here",
+  arrivesAt: "Arrives around {{time}}",
+  arrivesOn: "Arrives {{day}} around {{time}}",
+  // Outside Vigie's own pages: a title page of the app.
+  slotSeasons_one: "One season is missing",
+  slotSeasons_other: "{{count}} seasons are missing",
+  slotSeasonsHint_one: "Request it: it will show up here.",
+  slotSeasonsHint_other: "Request them: they will show up here.",
   stDownloadingWeb: "Downloading",
   stDownloadingApp: "On its way",
   stDownloadingShortWeb: "Downloading",
@@ -14689,7 +14814,8 @@ function calendarEntry(item, providers, ctx, t) {
   return {
     id: item.id,
     title: item.title || t("untitled"),
-    posterUrl: tmdbImage(item.posterPath, "w154"),
+    posterUrl: tmdbImage(item.posterPath, ctx.platform === "desktop" ? "w342" : "w154"),
+    backdropUrl: tmdbImage(item.backdropPath, "w780"),
     what: item.kind === "episode" ? item.rangeLabel ?? episodeLabel(item.seasonNumber, item.episodeNumber) : t(KIND_KEY[item.kind]),
     time: airTimeOf(item.airDateUtc, ctx),
     state: stateBadge(groupStatus(item.group), ctx.platform, t),
@@ -15578,6 +15704,7 @@ function discoverPage(data, titles2, platform, t) {
   });
   const hero = data.rails.trending.filter((i) => i.mediaType !== "person" && i.backdropPath).slice(0, 6);
   const withLogo = data.providers.filter((p) => p.logoPath).slice(0, 12);
+  const week = data.week ? { kind: "week", strip: data.week } : null;
   const sections = [
     hero.length > 0 ? { kind: "hero", label: t("heroLabel"), eyebrow: t("heroEyebrow"), slides: hero.map((i) => heroSlide(i, t)) } : null,
     { kind: "entrances", title: t("browseCatalog"), subtitle: t("browseCatalogHint"), tiles: [
@@ -15587,7 +15714,7 @@ function discoverPage(data, titles2, platform, t) {
       catalogAction("filters", t("filtersAdvanced"), { filters: "1" })
     ] },
     data.requests ? { kind: "requests", strip: data.requests } : null,
-    data.week ? { kind: "week", strip: data.week } : null,
+    data.weekLast ? null : week,
     rail2("trending"),
     rail2("movies"),
     rail2("series"),
@@ -15604,6 +15731,7 @@ function discoverPage(data, titles2, platform, t) {
       tone: i % TONES,
       open: catalogAction(`genre-${g.id}`, t(g.key), { preset: `genre:movie:${g.id}` })
     })) },
+    data.weekLast ? week : null,
     { kind: "browseAll", action: { ...catalogAction("browseAll", t("browseEverything"), {}), style: "secondary" } }
   ];
   return sections.filter((s) => s !== null && (s.kind !== "rail" || s.cards.length > 0));
@@ -16035,6 +16163,54 @@ function seasonProgress(downloads, requestedSeasons, at, ctx, t) {
   }));
 }
 
+// server/views/models/journey.ts
+var AT = {
+  requested: { step: 0 },
+  downloading: { step: 1 },
+  stalled: { step: 1, error: true },
+  importing: { step: 2 },
+  partial: { step: 3 },
+  available: { step: 4 }
+};
+var STEPS = ["journeyRequested", "journeyComing", "journeyFiling", "journeyHere"];
+function arrivalHint(etaSeconds, ctx, t) {
+  if (etaSeconds == null || !Number.isFinite(etaSeconds) || etaSeconds < 0) return null;
+  const at = new Date(ctx.now.getTime() + etaSeconds * 1e3);
+  const day = dayIn(at, ctx.timeZone);
+  const time = airTimeOf(at.toISOString(), ctx);
+  return day === todayOf(ctx) ? t("arrivesAt", { time }) : t("arrivesOn", { day: shortDayLabel(day, ctx, t).toLocaleLowerCase(ctx.lang), time });
+}
+function journeyOf(state2, etaSeconds, ctx, t) {
+  if (!state2) return null;
+  const at = AT[state2];
+  const steps = STEPS.map((key, index) => ({
+    label: t(key),
+    state: index < at.step ? "done" : index > at.step ? "todo" : at.error ? "error" : "current"
+  }));
+  return { steps, hint: state2 === "downloading" ? arrivalHint(etaSeconds, ctx, t) : null };
+}
+function revealOf(state2, percent, gaps = null, seasons = null) {
+  switch (state2) {
+    case "requested":
+      return 0;
+    case "downloading":
+    case "stalled":
+      return percent == null ? 0 : Math.min(1, Math.max(0, percent / 100));
+    case "importing":
+    case "available":
+      return 1;
+    case "partial": {
+      const asked = seasons?.length ?? 0;
+      if (!gaps || asked === 0) return null;
+      const missing = gaps.missing.filter((n) => seasons.includes(n)).length;
+      const partial = gaps.partial.filter((n) => seasons.includes(n)).length;
+      return Math.max(0, (asked - missing - partial / 2) / asked);
+    }
+    default:
+      return null;
+  }
+}
+
 // server/views/models/request-row.ts
 function subtitle(request, t) {
   const parts = [t(request.mediaType === "tv" ? "typeSeries" : "typeMovie")];
@@ -16056,13 +16232,16 @@ function requestRow(input, ctx, t) {
   return {
     id: request.id,
     title: request.title || t("untitled"),
-    posterUrl: tmdbImage(request.posterPath, "w185"),
+    // Le bureau en fait un mur d'affiches : une image à leur taille.
+    posterUrl: tmdbImage(request.posterPath, ctx.platform === "desktop" ? "w342" : "w185"),
     subtitle: subtitle(request, t),
     requested: input.showRequester ? t("requestedByOn", { name: request.username || "?", date }) : t("requestedOn", { date }),
     state: stateBadge(status, ctx.platform, t),
     detail: detail ? { text: t(detail.key, detail.params), tone: detail.tone } : null,
     gaps,
     progress: download ? progressModel(download, progressAt, ctx, t) : null,
+    journey: journeyOf(status?.state, download?.etaSeconds, ctx, t),
+    reveal: revealOf(status?.state, download?.percent ?? status?.percent, input.gaps, request.seasons),
     seasons: download ? seasonProgress(progress2?.downloads, request.seasons, progressAt, ctx, t) : [],
     error: request.status === "failed" ? request.lastError : null,
     nextRelease: input.nextRelease ? { label: input.nextRelease.label, view: { path: "/views/hub", params: { tab: "calendar", date: input.nextRelease.date, scope: "mine" } } } : null,
@@ -16268,7 +16447,7 @@ function searchPage(raw, hideMasked, titles2, platform, t) {
       more: { ...person.open, label: t("seeFilmography"), style: "secondary" }
     };
   }
-  const nothing = !data.top && data.movies.length === 0 && data.series.length === 0 && data.people.length === 0;
+  const nothing2 = !data.top && data.movies.length === 0 && data.series.length === 0 && data.people.length === 0;
   return {
     correction: data.correction ? {
       text: `${t("resultsFor")} \xAB ${data.searched} \xBB`,
@@ -16301,7 +16480,7 @@ function searchPage(raw, hideMasked, titles2, platform, t) {
       text: hideMasked ? t("blockedHidden", { count: maskedCount }) : t("blockedShownCount", { count: maskedCount }),
       toggle: { label: t(hideMasked ? "blockedShowAnyway" : "blockedHideAgain"), params: { masked: hideMasked ? "" : "hide" } }
     } : null,
-    empty: nothing ? { title: t("searchNothing", { query: data.query }), hint: t("searchNothingHint"), action: null } : null
+    empty: nothing2 ? { title: t("searchNothing", { query: data.query }), hint: t("searchNothingHint"), action: null } : null
   };
 }
 
@@ -16429,7 +16608,142 @@ function toMarks(bits, score2) {
   };
 }
 
+// server/views/sources/late.ts
+var SOON_MS = 2e3;
+var STEPS_MS = [SOON_MS, 3e3, 6e3, 15e3, 3e4];
+var FORGET_MS = 9e4;
+var MAX_VIEWS = 500;
+var streaks = /* @__PURE__ */ new Map();
+var trailing = /* @__PURE__ */ new Map();
+function put2(known, key, value2) {
+  known.delete(key);
+  known.set(key, value2);
+  for (const old of known.keys()) {
+    if (known.size <= MAX_VIEWS) break;
+    known.delete(old);
+  }
+}
+var Late = class {
+  /** `view` : la vue et qui la regarde — ses relectures se comptent ensemble. */
+  constructor(view = "") {
+    this.view = view;
+  }
+  missing = false;
+  /** Quelque chose manque, ou date : la vue se relira bientôt. */
+  note() {
+    this.missing = true;
+  }
+  get any() {
+    return this.missing;
+  }
+  /** Le résultat s'il vient en `ms`, sinon `null` — noté. */
+  async within(reading2, ms2) {
+    let timer3;
+    const patience = new Promise((ok) => {
+      timer3 = setTimeout(() => ok(LATE), ms2);
+    });
+    reading2.catch(() => void 0);
+    const first = await Promise.race([reading2, patience]).finally(() => clearTimeout(timer3));
+    if (first !== LATE) return first;
+    this.note();
+    return null;
+  }
+  /** Cette rangée se pose-t-elle au pied ? `late` : elle manque à cette lecture. */
+  trailing(row3, late, now = Date.now()) {
+    const key = `${this.view} ${row3}`;
+    const at = trailing.get(key);
+    if (!late && (at === void 0 || now - at >= FORGET_MS)) {
+      trailing.delete(key);
+      return false;
+    }
+    put2(trailing, key, now);
+    return true;
+  }
+  /** Dans combien de temps relire : bientôt s'il manque quelque chose, sinon quand la vue le dit. */
+  refresh(otherwise, now = Date.now()) {
+    if (!this.missing) {
+      streaks.delete(this.view);
+      return otherwise;
+    }
+    const known = streaks.get(this.view);
+    const times = this.view && known && now - known.at < FORGET_MS ? known.times + 1 : 0;
+    put2(streaks, this.view, { times, at: now });
+    const step = STEPS_MS[Math.min(times, STEPS_MS.length - 1)];
+    return Math.min(step, otherwise ?? step);
+  }
+};
+var LATE = /* @__PURE__ */ Symbol("late");
+
+// server/views/sources/self-fetch.ts
+function within(fetch2, reading2, ms2) {
+  return fetch2.late && !fetch2.fresh ? fetch2.late.within(reading2, ms2) : reading2;
+}
+var FORWARDED = ["authorization", "cookie", "user-agent", "x-forwarded-for", "x-real-ip"];
+function queryString(query) {
+  const params = new URLSearchParams();
+  for (const [key, value2] of Object.entries(query ?? {})) if (value2 !== void 0) params.set(key, value2);
+  const text3 = params.toString();
+  return text3 ? `?${text3}` : "";
+}
+function viewKey(origin) {
+  const user = origin.user?.userId ?? "";
+  return `${user}:${origin.url.replace(/([?&])fresh=1(&|$)/, "$1")}`;
+}
+var CATALOG = "/seerr/";
+function selfFetch(app, origin, late = new Late(viewKey(origin))) {
+  const headers = {};
+  for (const name of FORWARDED) {
+    const value2 = origin.headers[name];
+    if (typeof value2 === "string") headers[name] = value2;
+  }
+  const fresh = origin.query?.fresh === "1";
+  const ask2 = async (path, query) => {
+    const kept = path.startsWith(CATALOG) ? { ...query, _keep: "1", _fresh: fresh ? "1" : void 0 } : query;
+    const res = await app.inject({ method: "GET", url: `${app.prefix}${path}${queryString(kept)}`, headers });
+    if (res.headers[STALE_HEADER] === "1") late.note();
+    return res;
+  };
+  const read2 = async (path, query) => {
+    try {
+      const res = await ask2(path, query);
+      let body = null;
+      try {
+        body = res.json();
+      } catch {
+        body = null;
+      }
+      return { status: res.statusCode, body };
+    } catch {
+      return { status: 0, body: null };
+    }
+  };
+  const post = async (path, body) => {
+    try {
+      const res = await app.inject({ method: "POST", url: `${app.prefix}${path}`, headers: { ...headers, "content-type": "application/json" }, payload: JSON.stringify(body) });
+      return res.statusCode >= 200 && res.statusCode < 300 ? res.json() : null;
+    } catch {
+      return null;
+    }
+  };
+  return {
+    read: read2,
+    post,
+    fresh,
+    late,
+    async get(path, query) {
+      try {
+        const res = await ask2(path, query);
+        if (res.statusCode < 200 || res.statusCode >= 300) return null;
+        return res.json();
+      } catch {
+        return null;
+      }
+    }
+  };
+}
+
 // server/views/sources/title-context.ts
+var ASIDE_MS = 150;
 function emptyTitleContext() {
   return { statusOf: (item) => stateFromMedia(item.mediaInfo), marksOf: () => null, gapsOf: () => null, maskedAllowed: false, specialSeasons: false, isAdmin: false };
 }
@@ -16452,13 +16766,20 @@ function buildTitleContext(requests, progress2, marks, gaps, config) {
   };
 }
 async function loadTitleContext(fetch2) {
-  const [requests, progress2, marks, gaps, config] = await Promise.all([
-    fetch2.get("/requests", { page: "1", limit: "100" }),
+  const aside = [
     fetch2.get("/requests/progress"),
     // Après un geste de l'app, la bibliothèque du compte se relit chez Jellyfin (`/marks?fresh=1`).
     fetch2.get("/marks", fetch2.fresh ? { fresh: "1" } : void 0),
-    fetch2.get("/series/gaps"),
+    fetch2.get("/series/gaps")
+  ];
+  const [requests, config] = await Promise.all([
+    fetch2.get("/requests", { page: "1", limit: "100" }),
     fetch2.get("/config")
+  ]);
+  const [progress2, marks, gaps] = await Promise.all([
+    within(fetch2, aside[0], ASIDE_MS),
+    within(fetch2, aside[1], ASIDE_MS),
+    within(fetch2, aside[2], ASIDE_MS)
   ]);
   return buildTitleContext(requests, progress2?.items ?? [], marks?.items ?? [], gaps?.items ?? {}, config);
 }
@@ -16493,6 +16814,7 @@ function requestsStrip(list, progress2, gaps, activeCount, ctx, t) {
         imageUrl: tmdbImage(request.posterPath, "w342"),
         state: stateBadge(status, ctx.platform, t),
         detail: detail ? { text: t(detail.key, detail.params), tone: detail.tone } : null,
+        reveal: revealOf(status?.state, progress2.get(request.id)?.download?.percent ?? status?.percent),
         gaps: request.mediaType === "tv" ? gapText(restrictGaps(gaps(request.tmdbId), request.seasons), t, "short") : null,
         open: openTitleSheet({ mediaType: request.mediaType, tmdbId: request.tmdbId }, request.title)
       };
@@ -16572,37 +16894,64 @@ function rail(fetch2, id, today, lang) {
   return seerrDiscover(fetch2, q.path, q.params, lang);
 }
 var RAILS = ["trending", "movies", "series", "upcoming", "anime", "top"];
-async function loadDiscoverData(fetch2, titles2, ctx, t) {
+var AFTER_MS = 90;
+var ROW_MS = 1500;
+async function readDiscover(fetch2, ctx) {
   const today = todayOf(ctx);
   const region = regionForLanguage(ctx.lang, "FR");
   const week = { region, from: today, to: addDays2(today, 6) };
-  const [rails, requests, progress2, mine, providers] = await Promise.all([
-    Promise.all(RAILS.map((id) => rail(fetch2, id, today, ctx.lang))),
-    fetch2.get("/requests", { page: "1", limit: "100" }),
+  const rails = RAILS.map((id) => rail(fetch2, id, today, ctx.lang));
+  const strips = [
     fetch2.get("/requests/progress"),
     fetch2.get("/calendar/personal", { ...week, all: "1" }),
     fetch2.get("/calendar/providers", { region })
+  ];
+  const requests = fetch2.get("/requests", { page: "1", limit: "100" });
+  await rails[0];
+  const [shown, progress2, mine, providers] = await Promise.all([
+    Promise.all(rails.map((reading2) => within(fetch2, reading2, ROW_MS))),
+    within(fetch2, strips[0], AFTER_MS),
+    within(fetch2, strips[1], AFTER_MS),
+    within(fetch2, strips[2], ROW_MS)
   ]);
-  const own = applyLocalDays(mine?.items ?? [], ctx.timeZone).filter((i) => i.date >= today && i.date <= week.to).sort((a, b) => a.date.localeCompare(b.date));
-  const global = own.length > 0 ? null : await fetch2.get("/calendar/global", week);
-  const byId = new Map((progress2?.items ?? []).map((p) => [p.id, p]));
-  const list = (requests?.results ?? []).map((r) => {
+  const own = ownWeek(mine, today, week.to, ctx);
+  const global = own.length > 0 || !mine ? null : await within(fetch2, fetch2.get("/calendar/global", week), AFTER_MS);
+  const weekLast = fetch2.late?.trailing("week", !mine || own.length === 0 && !global) ?? false;
+  return {
+    weekLast,
+    today,
+    to: week.to,
+    requests: await requests,
+    progress: progress2?.items ?? [],
+    mine,
+    global,
+    providers: providers?.results ?? [],
+    rails: Object.fromEntries(RAILS.map((id, i) => [id, shown[i]?.results ?? []]))
+  };
+}
+function ownWeek(mine, from, to, ctx) {
+  return applyLocalDays(mine?.items ?? [], ctx.timeZone).filter((i) => i.date >= from && i.date <= to).sort((a, b) => a.date.localeCompare(b.date));
+}
+function discoverData(read2, titles2, ctx, t) {
+  const byId = new Map(read2.progress.map((p) => [p.id, p]));
+  const list = (read2.requests?.results ?? []).map((r) => {
     const status = byId.get(r.id)?.status;
     return status && status !== r.status ? { ...r, status } : r;
   });
-  const results = (r) => r?.results ?? [];
+  const own = ownWeek(read2.mine, read2.today, read2.to, ctx);
   return {
-    rails: Object.fromEntries(RAILS.map((id, i) => [id, results(rails[i])])),
-    requests: requests ? requestsStrip(list, byId, titles2.gapsOf, countByGroup(requests.stats?.byStatus).active, ctx, t) : null,
-    week: weekStrip(own, applyLocalDays(global?.items ?? [], ctx.timeZone), ctx, t, titles2),
-    providers: providers?.results ?? []
+    rails: read2.rails,
+    requests: read2.requests ? requestsStrip(list, byId, titles2.gapsOf, countByGroup(read2.requests.stats?.byStatus).active, ctx, t) : null,
+    week: read2.mine ? weekStrip(own, applyLocalDays(read2.global?.items ?? [], ctx.timeZone), ctx, t, titles2) : null,
+    providers: read2.providers,
+    weekLast: read2.weekLast
   };
 }
 
 // server/views/sources/catalog-source.ts
 var PAGE_SIZE3 = 20;
-var MAX_PAGES3 = 500;
-var totalOf = (r) => r ? Math.min(r.totalResults ?? 0, Math.min(r.totalPages ?? 0, MAX_PAGES3) * PAGE_SIZE3) : null;
+var MAX_PAGES4 = 500;
+var totalOf = (r) => r ? Math.min(r.totalResults ?? 0, Math.min(r.totalPages ?? 0, MAX_PAGES4) * PAGE_SIZE3) : null;
 function source(fetch2, params, type, genres, ctx) {
   const releasedFrom = params.preset.upcoming ? todayOf(ctx) : void 0;
   return (page) => {
@@ -16621,11 +16970,11 @@ async function loadCatalogPage(fetch2, params, ctx) {
   const start = (params.page - 1) * PAGE_SIZE3;
   if (params.preset.kind === "trending" && params.type === params.preset.mediaType) {
     const r = await seerrDiscover(fetch2, "/api/v1/discover/trending", { page: String(params.page) }, ctx.lang);
-    return { items: r?.results ?? [], total: totalOf(r), capped: (r?.totalPages ?? 0) > MAX_PAGES3, failed: r === null };
+    return { items: r?.results ?? [], total: totalOf(r), capped: (r?.totalPages ?? 0) > MAX_PAGES4, failed: r === null };
   }
   if (params.type !== "all") {
     const r = await source(fetch2, params, params.type, params.filters.genres, ctx)(params.page);
-    return { items: r?.results ?? [], total: totalOf(r), capped: (r?.totalPages ?? 0) > MAX_PAGES3, failed: r === null };
+    return { items: r?.results ?? [], total: totalOf(r), capped: (r?.totalPages ?? 0) > MAX_PAGES4, failed: r === null };
   }
   const movies = source(fetch2, params, "movies", params.filters.genres, ctx);
   const tvGenres = mapGenres(params.filters.genres, "movies", "tv");
@@ -16649,7 +16998,7 @@ async function loadCatalogPage(fetch2, params, ctx) {
   return {
     items,
     total: a + b,
-    capped: (m1?.totalPages ?? 0) > MAX_PAGES3 || (s1?.totalPages ?? 0) > MAX_PAGES3,
+    capped: (m1?.totalPages ?? 0) > MAX_PAGES4 || (s1?.totalPages ?? 0) > MAX_PAGES4,
     failed: m1 === null && (seriesOff || s1 === null)
   };
 }
@@ -16706,7 +17055,8 @@ var MAX = 120;
 async function withChannels(fetch2, titles2, items, ctx, t) {
   const refs = [...new Map(items.filter((i) => i.mediaType === "movie" || i.mediaType === "tv").map((i) => [`${i.mediaType}:${i.id}`, { mediaType: i.mediaType, tmdbId: i.id }])).values()].slice(0, MAX);
   if (refs.length === 0 || !fetch2.post) return titles2;
-  const found = await fetch2.post("/availability", { items: refs, region: regionForLanguage(ctx.lang, "FR") });
+  const found = await fetch2.post("/availability", { items: refs, region: regionForLanguage(ctx.lang, "FR"), wait: false });
+  if ((found?.pending ?? 0) > 0) fetch2.late?.note();
   const lines = /* @__PURE__ */ new Map();
   for (const verdict of found?.results ?? []) {
     const line = channelOf(verdict, ctx, t);
@@ -16716,14 +17066,17 @@ async function withChannels(fetch2, titles2, items, ctx, t) {
 }
 
 // server/views/sources/hub-source.ts
-async function loadHubHeader(fetch2, ctx) {
+var WEEK_MS = 15;
+async function loadHubHeader(fetch2, ctx, shown) {
   const today = todayOf(ctx);
   const to = addDays2(today, 6);
-  const [config, requests, week] = await Promise.all([
+  const weekRead = fetch2.get("/calendar/personal", { region: regionForLanguage(ctx.lang, "FR"), from: today, to, all: "1" });
+  const [config, requests] = await Promise.all([
     fetch2.get("/config"),
     fetch2.get("/requests", { page: "1", limit: "100" }),
-    fetch2.get("/calendar/personal", { region: regionForLanguage(ctx.lang, "FR"), from: today, to, all: "1" })
+    shown
   ]);
+  const week = await within(fetch2, weekRead, WEEK_MS);
   const days = applyLocalDays(week?.items ?? [], ctx.timeZone).filter((i) => i.date >= today && i.date <= to);
   return {
     navLabels: config?.navLabels ?? null,
@@ -16733,11 +17086,11 @@ async function loadHubHeader(fetch2, ctx) {
 
 // server/views/sources/requests-source.ts
 var PAGE_SIZE4 = 100;
-var MAX_PAGES4 = 20;
+var MAX_PAGES5 = 20;
 async function allRequests(fetch2, path) {
   const first = await fetch2.get(path, { page: "1", limit: String(PAGE_SIZE4) });
   if (!first) return { list: [], first: null };
-  const pages = Math.min(first.pages ?? 1, MAX_PAGES4);
+  const pages = Math.min(first.pages ?? 1, MAX_PAGES5);
   const rest = await Promise.all(
     Array.from({ length: Math.max(0, pages - 1) }, (_, i) => fetch2.get(path, { page: String(i + 2), limit: String(PAGE_SIZE4) }))
   );
@@ -16766,58 +17119,6 @@ async function loadRequestsData(fetch2, everyone, ctx, withQueue = false) {
     profiles: profiles?.profiles ?? [],
     metaPending: requests.first?.metaPending ?? 0,
     queue
-  };
-}
-
-// server/views/sources/self-fetch.ts
-var FORWARDED = ["authorization", "cookie", "user-agent", "x-forwarded-for", "x-real-ip"];
-function queryString(query) {
-  const params = new URLSearchParams();
-  for (const [key, value2] of Object.entries(query ?? {})) if (value2 !== void 0) params.set(key, value2);
-  const text3 = params.toString();
-  return text3 ? `?${text3}` : "";
-}
-function selfFetch(app, origin) {
-  const headers = {};
-  for (const name of FORWARDED) {
-    const value2 = origin.headers[name];
-    if (typeof value2 === "string") headers[name] = value2;
-  }
-  const read2 = async (path, query) => {
-    try {
-      const res = await app.inject({ method: "GET", url: `${app.prefix}${path}${queryString(query)}`, headers });
-      let body = null;
-      try {
-        body = res.json();
-      } catch {
-        body = null;
-      }
-      return { status: res.statusCode, body };
-    } catch {
-      return { status: 0, body: null };
-    }
-  };
-  const post = async (path, body) => {
-    try {
-      const res = await app.inject({ method: "POST", url: `${app.prefix}${path}`, headers: { ...headers, "content-type": "application/json" }, payload: JSON.stringify(body) });
-      return res.statusCode >= 200 && res.statusCode < 300 ? res.json() : null;
-    } catch {
-      return null;
-    }
-  };
-  return {
-    read: read2,
-    post,
-    fresh: origin.query?.fresh === "1",
-    async get(path, query) {
-      try {
-        const res = await app.inject({ method: "GET", url: `${app.prefix}${path}${queryString(query)}`, headers });
-        if (res.statusCode < 200 || res.statusCode >= 300) return null;
-        return res.json();
-      } catch {
-        return null;
-      }
-    }
   };
 }
 
@@ -17085,7 +17386,7 @@ function catalogNodes(page) {
     value: page.sort.options.find((o) => o.selected)?.value ?? "",
     options: page.sort.options.map((o) => ({ value: o.value, label: o.label, hint: null, image: null, disabled: false }))
   })] }] });
-  nodes.push({ kind: "filters", live: false, resultCount: page.total, sections: filterSections(page.filters) });
+  nodes.push({ kind: "filters", look: "chips", live: false, resultCount: page.total, sections: filterSections(page.filters) });
   if (page.pills.length > 0) {
     nodes.push({ kind: "actions", style: "buttons", items: [
       // Un bloc `actions` en garde six : cinq puces, puis « Tout effacer ».
@@ -17220,7 +17521,8 @@ function event(day, e) {
     badges: [stateBadge2(e.state, true)].filter((b) => b !== null),
     logos: e.providers.map((p) => ({ label: p.name, image: image(p.logoUrl, p.name) })),
     subject: e.open.kind === "view" ? e.open.view.params?.title ?? null : null,
-    open: action(e.open)
+    open: action(e.open),
+    ...e.backdropUrl ? { backdrop: image(e.backdropUrl, e.title) } : {}
   };
 }
 function calendarNodes(page, anchor) {
@@ -17244,7 +17546,7 @@ function calendarNodes(page, anchor) {
       selected: page.layout.options.find((o) => o.selected)?.value ?? null,
       tabs: page.layout.options.map((o) => ({ value: o.value, label: o.label, badge: null, icon: null }))
     },
-    { kind: "filters", live: false, align: "end", resultCount: null, sections: filterSections(page.filters) },
+    { kind: "filters", look: "chips", live: false, align: "end", resultCount: null, sections: filterSections(page.filters) },
     { kind: "text", text: page.scope.hint, style: "caption", tone: "neutral", clamp: null }
   ];
   if (page.building) nodes.push({ kind: "notice", tone: "info", title: null, text: page.building, actions: [] });
@@ -17315,7 +17617,8 @@ function discoverNodes(sections) {
           subject: null,
           open: action(tile.open),
           primary: null,
-          actions: []
+          actions: [],
+          ...tile.reveal !== null ? { reveal: tile.reveal } : {}
         }));
         return section(strip.title, strip.subtitle, [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: action(strip.seeAll) }], "inbox");
       }
@@ -17465,7 +17768,10 @@ function row(r) {
     primary: r.primary ? requestAction2(r.primary, r.title) : null,
     actions: rest.filter((a) => a.id !== r.primary?.id).map((a) => requestAction2(a, r.title)).slice(0, 6),
     controls: [],
-    detail: r.seasons.map((s) => s.progress ? { kind: "progress", progress: { ...progress(s.progress), label: `${s.label} \xB7 ${s.progress.caption}` } } : { kind: "text", text: `${s.label} \xB7 ${s.waitingLabel ?? ""}`, style: "caption", tone: "neutral", clamp: null })
+    detail: r.seasons.map((s) => s.progress ? { kind: "progress", progress: { ...progress(s.progress), label: `${s.label} \xB7 ${s.progress.caption}` } } : { kind: "text", text: `${s.label} \xB7 ${s.waitingLabel ?? ""}`, style: "caption", tone: "neutral", clamp: null }),
+    // L'affiche reprend ses couleurs à mesure qu'elle arrive ; son parcours, en ruban d'étapes.
+    ...r.reveal !== null ? { reveal: r.reveal } : {},
+    ...r.journey ? { journey: r.journey } : {}
   };
 }
 function requestsNodes(page, t) {
@@ -17535,7 +17841,17 @@ function requestsNodes(page, t) {
       subtitle: String(section3.count),
       collapsed: null,
       actions: section3.collapsed ? [stateAction("archived", section3.collapsed.label, { archived: "1" }, "secondary")] : [],
-      children: section3.rows.length > 0 ? [{ kind: "list", thumb: "poster", total: section3.count, items: section3.rows.map(row), empty: null, more: null, select: select2 }] : []
+      children: section3.rows.length > 0 ? [{
+        kind: "list",
+        thumb: "poster",
+        // Un mur d'affiches ; les archives restent une liste.
+        look: section3.group === "archived" ? "rows" : "wall",
+        total: section3.count,
+        items: section3.rows.map(row),
+        empty: null,
+        more: null,
+        select: select2
+      }] : []
     });
   }
   if (page.serverQueue) {
@@ -17600,16 +17916,15 @@ function serveMore(items, more) {
 }
 
 // server/views/hub-route.ts
+var LOGOS_MS = 40;
 var none = (model) => ({ model, nodes: [], refreshMs: null });
-async function tabModel(app, request, tab2, query, ctx) {
-  const fetch2 = selfFetch(app, request);
+async function tabModel(fetch2, tab2, query, ctx) {
   const t = translator(ctx.lang);
   switch (tab2) {
     case "discover": {
-      const base = await loadTitleContext(fetch2);
-      const data = await loadDiscoverData(fetch2, base, ctx, t);
-      const titles2 = await withChannels(fetch2, base, Object.values(data.rails).flat(), ctx, t);
-      const model = discoverPage(data, titles2, ctx.platform, t);
+      const [base, read2] = await Promise.all([loadTitleContext(fetch2), readDiscover(fetch2, ctx)]);
+      const titles2 = await withChannels(fetch2, base, Object.values(read2.rails).flat(), ctx, t);
+      const model = discoverPage(discoverData(read2, base, ctx, t), titles2, ctx.platform, t);
       return { model, nodes: discoverNodes(model), refreshMs: 6e4 };
     }
     case "requests": {
@@ -17624,11 +17939,9 @@ async function tabModel(app, request, tab2, query, ctx) {
     }
     case "catalog": {
       const params = readCatalogParams(query);
-      const [titles2, page, providers] = await Promise.all([
-        loadTitleContext(fetch2),
-        loadCatalogPage(fetch2, params, ctx),
-        fetch2.get("/calendar/providers", { region: regionForLanguage(ctx.lang, "FR") })
-      ]);
+      const logos = fetch2.get("/calendar/providers", { region: regionForLanguage(ctx.lang, "FR") });
+      const [titles2, page] = await Promise.all([loadTitleContext(fetch2), loadCatalogPage(fetch2, params, ctx)]);
+      const providers = await within(fetch2, logos, LOGOS_MS);
       const lit = await withChannels(fetch2, titles2, page.items, ctx, t);
       const model = catalogPage(params, { ...page, providers: providers?.results ?? [] }, lit, ctx, t);
       return { model, nodes: catalogNodes(model), refreshMs: null };
@@ -17640,7 +17953,7 @@ async function tabModel(app, request, tab2, query, ctx) {
         // `showBlocked=1` : les masqués viennent toujours, le masquage se fait ici (`masked=hide`).
         fetch2.get("/search", {
           q: text2(query.q).trim(),
-          mode: "full",
+          mode: fetch2.fresh ? "full" : "swift",
           lang: ctx.lang,
           showBlocked: "1",
           page: Number.isInteger(page) && page > 1 && page <= 50 ? String(page) : "1",
@@ -17669,17 +17982,16 @@ async function hubView(app, request, ctx) {
   const q = text2(query.q).trim();
   const tab2 = oneOf(query.tab, HUB_TABS, "discover");
   const shown = q.length >= MIN_SEARCH ? "search" : tab2;
-  const [header, result2] = await Promise.all([
-    loadHubHeader(selfFetch(app, request), ctx),
-    tabModel(app, request, shown, query, ctx)
-  ]);
+  const fetch2 = selfFetch(app, request);
+  const reading2 = tabModel(fetch2, shown, query, ctx);
+  const [header, result2] = await Promise.all([loadHubHeader(fetch2, ctx, reading2), reading2]);
   const head = hubHeader(tab2, q, header.counts, header.navLabels, ctx.lang, translator(ctx.lang));
   if (query.format === "model") return { view: "hub", tab: shown, header: head, model: result2.model };
-  return toWire(hubDocument(head, shown, viewState(query), result2.nodes, result2.refreshMs, deepLinkOpen(query)));
+  return toWire(hubDocument(head, shown, viewState(query), result2.nodes, fetch2.late?.refresh(result2.refreshMs) ?? result2.refreshMs, deepLinkOpen(query)));
 }
 async function hubMore(app, request, ctx) {
   const query = request.query ?? {};
-  const result2 = await tabModel(app, request, "catalog", query, ctx);
+  const result2 = await tabModel(selfFetch(app, request), "catalog", query, ctx);
   const grid = result2.nodes.find((n) => n.kind === "grid");
   return serveMore(grid?.items ?? [], grid?.more ?? null);
 }
@@ -17800,7 +18112,8 @@ function titleDocument(h, b, pick, state2, episodes = null) {
     logos: h.providers.map((p) => ({ label: p.name, image: image(p.logoUrl, p.name) })),
     subject: titleKey2(h.title),
     open: null,
-    actions: [...request, ...h.actions.map((a) => a.id === "seasons" ? { ...action(a), icon: "plus" } : action(a))].slice(0, 7)
+    actions: [...request, ...h.actions.map((a) => a.id === "seasons" ? { ...action(a), icon: "plus" } : action(a))].slice(0, 7),
+    ...h.journey ? { journey: h.journey } : {}
   }];
   if (h.closedNote) body.push({ kind: "notice", tone: "neutral", title: null, text: h.closedNote, actions: [] });
   if (b.synopsis) body.push(section2(b.synopsis.title, [
@@ -18382,6 +18695,7 @@ function titleHeader(input, ctx, t) {
     certification: detail.certification ?? null,
     genres: (detail.genres ?? []).slice(0, 3).map((g) => g.name),
     state: stateBadge(status, ctx.platform, t),
+    journey: here ? null : journeyOf(status?.state, null, ctx, t),
     gaps: status?.state === "partial" ? gapText(gapsFromSeasons(tv?.mediaInfo?.seasons), t, "long") : null,
     channel: verdict && !here ? channelOf(verdict, ctx, t) : null,
     providers: providers.map((p) => ({ name: p.name, logoUrl: tmdbImage(p.logoPath, "w92") })),
@@ -18495,6 +18809,11 @@ async function seasonView(app, request, ctx) {
 }
 
 // server/views/title-route.ts
+var FOOT_MS = 80;
+var SONARR_MS = 400;
+function verdictOf2(title, detail, region) {
+  return classifyAvailability(parseDetailToMeta(detail, title, region));
+}
 async function titleView(app, request, ctx) {
   const query = request.query ?? {};
   const title = titleParam(query.title);
@@ -18503,19 +18822,25 @@ async function titleView(app, request, ctx) {
   const fetch2 = selfFetch(app, request);
   const lang = { language: ctx.lang, _lang: ctx.lang };
   const tv = title.mediaType === "tv";
-  const [titles2, { detail, restricted }, lookup, similar, verdicts, episodes, profiles] = await Promise.all([
+  const read2 = `/seerr/api/v1/${title.mediaType}/${title.tmdbId}`;
+  const raw = text2(query.season, 4);
+  const asked = raw === "" ? Number.NaN : Number(raw);
+  const similarRead = fetch2.get(`${read2}/similar`, lang);
+  if (tv) void fetch2.get(`${read2}/season/${Number.isInteger(asked) && asked >= 0 ? asked : 1}`, lang);
+  const [titles2, { detail, restricted }, lookup, episodes, profiles] = await Promise.all([
     loadTitleContext(fetch2),
-    loadDetail(fetch2, `/seerr/api/v1/${title.mediaType}/${title.tmdbId}`, ctx.lang),
+    loadDetail(fetch2, read2, ctx.lang),
     tv ? fetch2.get("/requests/lookup", { mediaType: "tv", tmdbId: String(title.tmdbId) }) : Promise.resolve(null),
-    fetch2.get(`/seerr/api/v1/${title.mediaType}/${title.tmdbId}/similar`, lang),
-    fetch2.post("/availability", { items: [title], region: regionForLanguage(ctx.lang, "FR") }),
-    tv ? fetch2.get("/episodes/states", { tmdbId: String(title.tmdbId) }) : Promise.resolve(null),
+    tv ? within(fetch2, fetch2.get("/episodes/states", { tmdbId: String(title.tmdbId) }), SONARR_MS) : Promise.resolve(null),
     fetch2.get("/profiles")
   ]);
   if (restricted) return query.format === "model" ? { view: "title", restricted: { title: t("restrictedTitle"), text: t("restrictedTitleHint") }, model: null } : toWire(restrictedDocument(t("restrictedTitle"), t("restrictedTitleHint")));
   if (!detail) return { view: "title", model: null };
   const collectionId = !tv ? detail.collection?.id : void 0;
-  const collection = collectionId ? await fetch2.get(`/seerr/api/v1/collection/${collectionId}`, lang) : null;
+  const [similar, collection] = await Promise.all([
+    within(fetch2, similarRead, FOOT_MS),
+    collectionId ? within(fetch2, fetch2.get(`/seerr/api/v1/collection/${collectionId}`, lang), FOOT_MS) : Promise.resolve(null)
+  ]);
   const locked = text2(query.locked, 200).split(",").map(Number).filter((n) => Number.isInteger(n) && n >= 0);
   const local = lookup?.seasons ?? [];
   const status = titles2.statusOf({ id: title.tmdbId, mediaType: title.mediaType, mediaInfo: detail.mediaInfo });
@@ -18530,7 +18855,7 @@ async function titleView(app, request, ctx) {
     locked,
     text2(query.profile, 80) || null
   ) : null;
-  const verdict = verdicts?.results?.find((v) => v.tmdbId === title.tmdbId && v.mediaType === title.mediaType) ?? null;
+  const verdict = verdictOf2(title, detail, regionForLanguage(ctx.lang, "FR"));
   const parts = (collection?.parts ?? []).map((p) => ({ ...p, mediaType: "movie" }));
   const alike = (similar?.results ?? []).map((s) => ({ ...s, mediaType: s.mediaType ?? title.mediaType }));
   const lit = await withChannels(fetch2, titles2, [...parts, ...alike], ctx, t);
@@ -18544,8 +18869,6 @@ async function titleView(app, request, ctx) {
     collection: parts,
     similar: alike
   }, lit, ctx, t);
-  const raw = text2(query.season, 4);
-  const asked = raw === "" ? Number.NaN : Number(raw);
   const shown = !body.seasons ? null : body.seasons.items.some((s) => s.number === asked) ? asked : defaultSeason(body.seasons.items, detail.nextEpisodeToAir?.seasonNumber ?? null);
   const seasonEpisodes = tv && shown !== null && body.seasons ? await loadSeasonEpisodes(fetch2, title.tmdbId, shown, detail, episodes, locks, body.seasons, ctx, t) : null;
   const model = {
@@ -18569,7 +18892,8 @@ async function titleView(app, request, ctx) {
   const state2 = { title: `${title.mediaType}:${title.tmdbId}` };
   if (locked.length > 0) state2.locked = locked.join(",");
   if (seasonEpisodes) state2.season = String(seasonEpisodes.selected);
-  return toWire(titleDocument(model.header, model.body, pick, state2, seasonEpisodes));
+  const doc2 = titleDocument(model.header, model.body, pick, state2, seasonEpisodes);
+  return toWire({ ...doc2, refreshMs: fetch2.late?.refresh(doc2.refreshMs) ?? doc2.refreshMs });
 }
 
 // src/components/admin/users/userFilters.ts
@@ -18693,12 +19017,109 @@ function registerActRoute(app, db) {
   });
 }
 
+// server/views/slot-route.ts
+var nothing = (reply) => reply.code(404).send({ error: "nothing" });
+var slot = (title, body, refreshMs) => toWire({
+  contract: VIEW_CONTRACT,
+  title,
+  subtitle: null,
+  state: {},
+  refreshMs,
+  toolbar: [],
+  body,
+  open: null
+});
+async function homeSlot(app, request, reply, ctx) {
+  const fetch2 = selfFetch(app, request);
+  const t = translator(ctx.lang);
+  const [requests, progress2] = await Promise.all([
+    fetch2.get("/requests", { page: "1", limit: "100" }),
+    fetch2.get("/requests/progress")
+  ]);
+  const live = new Map((progress2?.items ?? []).map((p) => [p.id, p]));
+  const list = (requests?.results ?? []).map((r) => {
+    const status = live.get(r.id)?.status;
+    return status && status !== r.status ? { ...r, status } : r;
+  });
+  const percent = (id) => live.get(id)?.download?.percent ?? -1;
+  const strip = requestsStrip(
+    [...list].sort((a, b) => percent(b.id) - percent(a.id)),
+    live,
+    () => null,
+    countByGroup(requests?.stats?.byStatus).active,
+    ctx,
+    t
+  );
+  if (!strip || strip.kind !== "tiles") return nothing(reply);
+  const moving2 = [...live.values()].some((p) => p.download);
+  return slot(strip.title, discoverNodes([{ kind: "requests", strip }]), moving2 ? 3e4 : 3e5);
+}
+async function missingSeasons(fetch2, tmdbId, ctx) {
+  const t = translator(ctx.lang);
+  const [{ detail, restricted }, lookup, titles2, profiles] = await Promise.all([
+    loadDetail(fetch2, `/seerr/api/v1/tv/${tmdbId}`, ctx.lang),
+    fetch2.get("/requests/lookup", { mediaType: "tv", tmdbId: String(tmdbId) }),
+    loadTitleContext(fetch2),
+    fetch2.get("/profiles")
+  ]);
+  if (!detail || restricted) return null;
+  const pick = seasonPick(detail, lookup?.seasons ?? [], titles2.specialSeasons, profiles?.profiles ?? [], false, ctx.platform, t);
+  const free = pick.seasons.filter((season) => season.free);
+  if (free.length === 0 || free.length === pick.seasons.length) return null;
+  const posterOf = new Map((detail.seasons ?? []).map((s) => [s.seasonNumber, s.posterPath]));
+  const choose = action({
+    kind: "view",
+    id: "seasons",
+    label: t("chooseSeasons"),
+    style: "primary",
+    presentation: "sheet",
+    view: { path: "/views/seasons", params: { title: `tv:${tmdbId}` } }
+  });
+  const items = free.map((season) => ({
+    id: `season-${season.number}`,
+    title: season.name,
+    subtitle: season.detail,
+    image: image(tmdbImage(posterOf.get(season.number) ?? detail.posterPath, "w342"), season.name),
+    badges: [],
+    band: null,
+    lines: [],
+    logos: [],
+    progress: null,
+    rating: null,
+    subject: null,
+    open: choose,
+    primary: null,
+    actions: [],
+    reveal: 0
+  }));
+  return {
+    kind: "section",
+    icon: null,
+    title: t("slotSeasons", { count: free.length }),
+    subtitle: t("slotSeasonsHint", { count: free.length }),
+    collapsed: null,
+    actions: [{ ...choose, icon: "plus" }],
+    children: [{ kind: "grid", layout: "poster", row: true, total: null, items, empty: null, more: null, select: null, seeAll: null }]
+  };
+}
+async function titleSlot(app, request, reply, ctx) {
+  const title = titleParam(request.query?.title);
+  if (!title || title.mediaType !== "tv") return nothing(reply);
+  const node = await missingSeasons(selfFetch(app, request), title.tmdbId, ctx);
+  return node ? slot(translator(ctx.lang)("hubTitle"), [node], null) : nothing(reply);
+}
+async function navBadge(app, request) {
+  const requests = await selfFetch(app, request).get("/requests", { page: "1", limit: "1" });
+  const active = countByGroup(requests?.stats?.byStatus).active;
+  return { badge: active > 0 ? { label: active > 99 ? "99+" : String(active), tone: "info" } : null };
+}
+
 // plugin.json
 var plugin_default = {
   id: "seer",
   name: "Vigie \u2014 Jellyseerr (unofficial)",
   description: "Demandez films et s\xE9ries, suivez leur arriv\xE9e et voyez les prochaines sorties. Se connecte \xE0 votre instance Jellyseerr / Overseerr \u2014 projet ind\xE9pendant, sans affiliation avec Jellyseerr ni Overseerr.",
-  version: "1.32.0",
+  version: "1.33.0",
   author: "Knaox",
   entry: "dist/plugin-seer.iife.js",
   server: "server/index.mjs",
@@ -18825,11 +19246,22 @@ var plugin_default = {
     pages: [
       {
         nav: "/discover",
-        view: "/views/hub"
+        view: "/views/hub",
+        badge: "/views/badge"
       },
       {
         nav: "/admin/plugins/seer",
         view: "/views/admin"
+      }
+    ],
+    slots: [
+      {
+        place: "home",
+        view: "/views/slot/home"
+      },
+      {
+        place: "title",
+        view: "/views/slot/title"
       }
     ],
     imageHosts: [
@@ -19587,6 +20019,9 @@ function registerViewRoutes(app, db, options) {
   app.get("/views/season", async (request) => seasonView(app, request, await viewContextOf(request, langOf)));
   app.get("/views/seasons", async (request) => seasonsView(app, request, await viewContextOf(request, langOf)));
   app.get("/views/person", async (request) => personView(app, request, await viewContextOf(request, langOf)));
+  app.get("/views/slot/home", async (request, reply) => homeSlot(app, request, reply, await viewContextOf(request, langOf)));
+  app.get("/views/slot/title", async (request, reply) => titleSlot(app, request, reply, await viewContextOf(request, langOf)));
+  app.get("/views/badge", async (request) => navBadge(app, request));
 }
 
 // server/index.ts
