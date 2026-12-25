@@ -10,6 +10,10 @@
  * sa relecture tombe alors dans deux secondes, le plancher du contrat. Ce qui
  * manque encore à la relecture fait attendre la suivante davantage : un
  * service en panne ne fait pas relire une vue toutes les deux secondes.
+ *
+ * Une RANGÉE en retard ne revient pas à sa place : elle pousserait toutes les
+ * suivantes sous le pointeur. Elle se pose au pied, et y reste tant que la vue
+ * est regardée (`trailing`) ; à la visite suivante, elle a retrouvé son rang.
  */
 
 export const SOON_MS = 2_000;
@@ -20,6 +24,15 @@ const FORGET_MS = 90_000;
 const MAX_VIEWS = 500;
 
 const streaks = new Map<string, { times: number; at: number }>();
+/** Les rangées posées au pied d'une vue, et sa dernière lecture. */
+const trailing = new Map<string, number>();
+
+/** Range en fin de file, et oublie les plus anciennes. */
+function put<T>(known: Map<string, T>, key: string, value: T): void {
+  known.delete(key);
+  known.set(key, value);
+  for (const old of known.keys()) { if (known.size <= MAX_VIEWS) break; known.delete(old); }
+}
 
 export class Late {
   private missing = false;
@@ -43,6 +56,18 @@ export class Late {
     return null;
   }
 
+  /** Cette rangée se pose-t-elle au pied ? `late` : elle manque à cette lecture. */
+  trailing(row: string, late: boolean, now = Date.now()): boolean {
+    const key = `${this.view} ${row}`;
+    const at = trailing.get(key);
+    if (!late && (at === undefined || now - at >= FORGET_MS)) {
+      trailing.delete(key);
+      return false;
+    }
+    put(trailing, key, now);
+    return true;
+  }
+
   /** Dans combien de temps relire : bientôt s'il manque quelque chose, sinon quand la vue le dit. */
   refresh(otherwise: number | null, now = Date.now()): number | null {
     if (!this.missing) {
@@ -51,9 +76,7 @@ export class Late {
     }
     const known = streaks.get(this.view);
     const times = this.view && known && now - known.at < FORGET_MS ? known.times + 1 : 0;
-    streaks.delete(this.view);
-    streaks.set(this.view, { times, at: now });
-    for (const key of streaks.keys()) { if (streaks.size <= MAX_VIEWS) break; streaks.delete(key); }
+    put(streaks, this.view, { times, at: now });
     const step = STEPS_MS[Math.min(times, STEPS_MS.length - 1)];
     return Math.min(step, otherwise ?? step);
   }

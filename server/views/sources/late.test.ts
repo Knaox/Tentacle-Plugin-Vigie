@@ -38,3 +38,14 @@ test("une lecture qui échoue après son temps ne fait rien tomber", async () =>
   assert.equal(await late.within(broken, 5), null);
   await after(40, 0);
 });
+
+test("une rangée en retard reste au pied tant que la vue est regardée, puis retrouve son rang", () => {
+  const late = new Late("u1:/views/hub?retard");
+  assert.equal(late.trailing("week", false, 0), false, "à l'heure");
+  assert.equal(late.trailing("week", true, 1_000), true);
+  assert.equal(late.trailing("week", false, 3_000), true, "la voilà : elle se pose où elle ne pousse rien");
+  assert.equal(late.trailing("week", false, 63_000), true, "la page est toujours regardée");
+  assert.equal(late.trailing("autre", false, 63_000), false);
+  assert.equal(late.trailing("week", false, 200_000), false, "une autre visite");
+  assert.equal(late.trailing("week", false, 201_000), false);
+});

@@ -31,7 +31,11 @@ async function bench(slow: Slow, stale = false): Promise<{ app: FastifyInstance;
     plugin.get("/marks", async () => ({ items: [] }));
     plugin.get("/episodes/states", async () => ({ tracked: false, states: {}, percents: {}, dates: {}, seasons: [] }));
     plugin.get("/calendar/personal", async () => ({ from: "", to: "", items: [], partial: false }));
-    plugin.get("/calendar/global", async () => ({ from: "", to: "", items: [], partial: false }));
+    plugin.get("/calendar/global", async (request) => {
+      const { from } = request.query as { from: string };
+      const item = { id: "g1", mediaType: "movie", tmdbId: 31, title: "La sortie", date: from, kind: "digital", posterPath: "/c.jpg", popularity: 9 };
+      return { from, to: from, items: [item], partial: false };
+    });
     plugin.get("/calendar/providers", async () => ({ results: [] }));
     plugin.get("/calendar/airtimes", async () => ({ times: {} }));
     plugin.get("/profiles", async () => ({ profiles: [] }));
@@ -62,7 +66,7 @@ async function view(app: FastifyInstance, url: string) {
 }
 
 test("« Découvrir » part avec ses rangées, sans attendre un calendrier ni une bibliothèque qui traînent", async () => {
-  const { app } = await bench({ "/calendar/": 900, "/marks": 900, "/series/gaps": 900, "/requests/progress": 900 });
+  const { app } = await bench({ "/calendar/personal": 900, "/marks": 900, "/series/gaps": 900, "/requests/progress": 900 });
   const { took, doc, text } = await view(app, "hub?lang=fr&client=desktop");
   assert.ok(took < 600, `la vue a mis ${Math.round(took)} ms`);
   assert.ok(text.includes("Titre 1"));
@@ -70,11 +74,38 @@ test("« Découvrir » part avec ses rangées, sans attendre un calendrier ni un
   await app.close();
 });
 
-test("une rangée en retard ne retient pas la première", async () => {
-  const { app } = await bench({ "keywords=": 900 });
+/** Les rangées d'une page, dans leur ordre. */
+const rows = (doc: { body: { kind: string; title?: string }[] }) => doc.body.filter((n) => n.kind === "section").map((n) => n.title);
+
+test("une rangée du catalogue en retard s'attend : elle ne poussera pas les suivantes", async () => {
   // Un autre fuseau, donc une autre vue : ses relectures se comptent à part.
-  const { took, doc } = await view(app, "hub?lang=fr&client=desktop&tz=Europe/Rome");
-  assert.ok(took < 600, `la vue a mis ${Math.round(took)} ms`);
+  const { app } = await bench({ "keywords=": 500 });
+  const first = await view(app, "hub?lang=fr&client=desktop&tz=Europe/Rome");
+  assert.ok(first.took >= 490);
+  assert.deepEqual(rows(first.doc), rows((await view(app, "hub?lang=fr&client=desktop&tz=Europe/Rome")).doc));
+  await app.close();
+});
+
+test("la semaine venue après coup se pose au pied : aucune rangée ne bouge", async () => {
+  const slow: Slow = { "/calendar/personal": 700 };
+  const { app } = await bench(slow);
+  const before = rows((await view(app, "hub?lang=fr&client=desktop&tz=Europe/Madrid")).doc);
+  delete slow["/calendar/personal"];
+  const after = rows((await view(app, "hub?lang=fr&client=desktop&tz=Europe/Madrid")).doc);
+  assert.equal(after.length, before.length + 1);
+  assert.deepEqual(after.slice(0, before.length), before);
+  // Qui n'a rien vu avant elle la trouve à son rang.
+  const fresh = rows((await view(app, "hub?lang=fr&client=desktop&tz=Europe/Lisbon")).doc);
+  assert.notDeepEqual(fresh, after);
+  assert.deepEqual([...fresh].sort(), [...after].sort());
+  await app.close();
+});
+
+test("un service en panne ne retient pas la page", async () => {
+  const { app } = await bench({ "keywords=": 6_000 });
+  const { took, doc, text } = await view(app, "hub?lang=fr&client=desktop&tz=Europe/Paris");
+  assert.ok(took < 2_300, `la vue a mis ${Math.round(took)} ms`);
+  assert.ok(text.includes("Titre 1"));
   assert.equal(doc.refreshMs, 2_000);
   await app.close();
 });

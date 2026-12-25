@@ -52,10 +52,17 @@ export interface DiscoverRead {
   mine: CalendarResponse | null;
   global: CalendarResponse | null;
   providers: Provider[];
+  /** La semaine est venue en retard : elle se pose au pied de la page (`late.ts`). */
+  weekLast: boolean;
 }
 
-/** Le temps laissé, une fois la première rangée là, à celles qui la suivent et aux bandeaux. */
+/** Le temps laissé, une fois la première rangée là, à ce qui se lit en plusieurs fois : les demandes en cours, la semaine. */
 const AFTER_MS = 90;
+/**
+ * Celui laissé aux autres rangées, lues d'un trait en même temps que la première : elles s'attendent, sinon chacune
+ * pousserait les suivantes en arrivant. Un service en panne ne retient pas la page plus longtemps que cela.
+ */
+const ROW_MS = 1_500;
 
 /**
  * Tout part ensemble. La vitrine et sa rangée (les tendances) s'attendent ; le
@@ -74,14 +81,15 @@ export async function readDiscover(fetch: SelfFetch, ctx: ViewContext): Promise<
   const requests = fetch.get<LocalRequestsResponse>("/requests", { page: "1", limit: "100" });
   await rails[0];
   const [shown, progress, mine, providers] = await Promise.all([
-    Promise.all(rails.map((reading) => within(fetch, reading, AFTER_MS))),
-    within(fetch, strips[0], AFTER_MS), within(fetch, strips[1], AFTER_MS), within(fetch, strips[2], AFTER_MS),
+    Promise.all(rails.map((reading) => within(fetch, reading, ROW_MS))),
+    within(fetch, strips[0], AFTER_MS), within(fetch, strips[1], AFTER_MS), within(fetch, strips[2], ROW_MS),
   ]);
   // Rien pour soi cette semaine : ce que tout le monde attend (lu seulement alors).
   const own = ownWeek(mine, today, week.to, ctx);
   const global = own.length > 0 || !mine ? null : await within(fetch, fetch.get<CalendarResponse>("/calendar/global", week), AFTER_MS);
+  const weekLast = fetch.late?.trailing("week", !mine || (own.length === 0 && !global)) ?? false;
   return {
-    today, to: week.to, requests: await requests, progress: progress?.items ?? [], mine, global, providers: providers?.results ?? [],
+    weekLast, today, to: week.to, requests: await requests, progress: progress?.items ?? [], mine, global, providers: providers?.results ?? [],
     rails: Object.fromEntries(RAILS.map((id, i) => [id, shown[i]?.results ?? []])) as Record<RailId, SeerrSearchResult[]>,
   };
 }
@@ -103,5 +111,6 @@ export function discoverData(read: DiscoverRead, titles: TitleContext, ctx: View
     requests: read.requests ? requestsStrip(list, byId, titles.gapsOf, countByGroup(read.requests.stats?.byStatus).active, ctx, t) : null,
     week: read.mine ? weekStrip(own, applyLocalDays(read.global?.items ?? [], ctx.timeZone), ctx, t, titles) : null,
     providers: read.providers,
+    weekLast: read.weekLast,
   };
 }
