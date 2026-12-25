@@ -20,6 +20,18 @@ test("en retard : rien, noté, et la vue se relit dans deux secondes", async () 
   assert.equal(late.refresh(null), SOON_MS);
 });
 
+test("rien n'arrive : les relectures s'espacent, puis repartent du premier pas", () => {
+  const read = (at: number, missing = true) => {
+    const late = new Late("u1:/views/hub");
+    if (missing) late.note();
+    return late.refresh(60_000, at);
+  };
+  assert.deepEqual([read(0), read(2_000), read(5_000), read(11_000), read(26_000), read(56_000)], [2_000, 3_000, 6_000, 15_000, 30_000, 30_000]);
+  assert.equal(read(60_000, false), 60_000);
+  assert.equal(read(61_000), 2_000, "tout était revenu : on repart du début");
+  assert.equal(read(400_000), 2_000);
+});
+
 test("une lecture qui échoue après son temps ne fait rien tomber", async () => {
   const late = new Late();
   const broken = after(20, 0).then(() => { throw new Error("panne"); });

@@ -121,11 +121,15 @@ export function peek<T>(key: string, allowStale = false): T | undefined {
   return undefined;
 }
 
-/** La valeur est-elle périmée, mais encore servable ? (Elle se rafraîchira à la prochaine lecture.) */
+/**
+ * La valeur est-elle périmée, encore servable, et sur le point d'être relue ? Un rafraîchissement qui vient d'échouer
+ * ne se rejoue pas tout de suite : elle ne va pas changer.
+ */
 export function isStale(key: string): boolean {
   const hit = store.get(key);
   const now = Date.now();
-  return hit !== undefined && hit.expires <= now && hit.stale > now;
+  if (!hit || hit.expires > now || hit.stale <= now) return false;
+  return !hit.failedAt || now - hit.failedAt > REFRESH_BACKOFF_MS;
 }
 
 /** Au plus `max` clés sous ce préfixe : les plus anciennement écrites partent (une réécriture les rajeunit). */

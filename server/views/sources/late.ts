@@ -7,13 +7,25 @@
  * avec ce qu'elle a, et se relit peu après pour montrer le reste. Chaque
  * lecture qui n'est pas essentielle a un temps compté ; dépassé, elle continue
  * seule (les routes de Vigie gardent ce qu'elles lisent) et la vue le NOTE —
- * sa relecture tombe alors dans deux secondes, le plancher du contrat.
+ * sa relecture tombe alors dans deux secondes, le plancher du contrat. Ce qui
+ * manque encore à la relecture fait attendre la suivante davantage : un
+ * service en panne ne fait pas relire une vue toutes les deux secondes.
  */
 
 export const SOON_MS = 2_000;
+/** Les relectures qui se suivent sans que rien n'arrive. */
+const STEPS_MS = [SOON_MS, 3_000, 6_000, 15_000, 30_000];
+/** Une vue qu'on n'a pas relue depuis ce temps repart du premier pas. */
+const FORGET_MS = 90_000;
+const MAX_VIEWS = 500;
+
+const streaks = new Map<string, { times: number; at: number }>();
 
 export class Late {
   private missing = false;
+
+  /** `view` : la vue et qui la regarde — ses relectures se comptent ensemble. */
+  constructor(private readonly view = "") {}
 
   /** Quelque chose manque, ou date : la vue se relira bientôt. */
   note(): void { this.missing = true; }
@@ -32,8 +44,18 @@ export class Late {
   }
 
   /** Dans combien de temps relire : bientôt s'il manque quelque chose, sinon quand la vue le dit. */
-  refresh(otherwise: number | null): number | null {
-    return this.missing ? Math.min(SOON_MS, otherwise ?? SOON_MS) : otherwise;
+  refresh(otherwise: number | null, now = Date.now()): number | null {
+    if (!this.missing) {
+      streaks.delete(this.view);
+      return otherwise;
+    }
+    const known = streaks.get(this.view);
+    const times = this.view && known && now - known.at < FORGET_MS ? known.times + 1 : 0;
+    streaks.delete(this.view);
+    streaks.set(this.view, { times, at: now });
+    for (const key of streaks.keys()) { if (streaks.size <= MAX_VIEWS) break; streaks.delete(key); }
+    const step = STEPS_MS[Math.min(times, STEPS_MS.length - 1)];
+    return Math.min(step, otherwise ?? step);
   }
 }
 

@@ -47,10 +47,16 @@ function queryString(query: Readonly<Record<string, string | undefined>> | undef
   return text ? `?${text}` : "";
 }
 
+/** Qui regarde quoi : le compte, la vue et son état. */
+function viewKey(origin: FastifyRequest): string {
+  const user = (origin as FastifyRequest & { user?: { userId?: string } }).user?.userId ?? "";
+  return `${user}:${origin.url.replace(/([?&])fresh=1(&|$)/, "$1")}`;
+}
+
 /** Le relais du catalogue : les vues lisent ses pages gardées (`catalog-kept.ts`), et les font relire après un geste. */
 const CATALOG = "/seerr/";
 
-export function selfFetch(app: FastifyInstance, origin: FastifyRequest, late: Late = new Late()): SelfFetch {
+export function selfFetch(app: FastifyInstance, origin: FastifyRequest, late: Late = new Late(viewKey(origin))): SelfFetch {
   const headers: Record<string, string> = {};
   for (const name of FORWARDED) {
     const value = origin.headers[name];
