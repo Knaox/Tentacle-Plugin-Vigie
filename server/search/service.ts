@@ -267,3 +267,21 @@ export function fullIfReady(ctx: SearchContext, q: string, opts: SearchOptions):
   void fullSearch(ctx, q, opts).catch(() => undefined);
   return undefined;
 }
+
+/** Le temps laissé à la réponse complète avant de montrer celle de l'index. */
+const SWIFT_MS = 450;
+/** En deçà, l'index n'a pas assez à montrer : on attend la complète. */
+const SWIFT_LEAST = 3;
+
+/** La réponse complète si elle vient vite ; sinon celle de l'index, `complete: false`, et la complète se garde pour la relecture. */
+export async function swiftSearch(ctx: SearchContext, q: string, opts: SearchOptions): Promise<Ranked> {
+  const full = fullSearch(ctx, q, opts);
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<null>((ok) => { timer = setTimeout(() => ok(null), SWIFT_MS); });
+  const first = await Promise.race([full, late]).finally(() => clearTimeout(timer));
+  if (first) return first;
+  const instant = instantSearch(ctx, q, opts);
+  if (instant.media.length < SWIFT_LEAST) return full;
+  full.catch(() => undefined);
+  return instant;
+}

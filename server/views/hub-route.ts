@@ -24,10 +24,10 @@ import { loadCatalogPage } from "./sources/catalog-source";
 import { withChannels } from "./sources/channels";
 import type { Provider } from "./models/calendar-entry";
 import { regionForLanguage } from "../../src/utils/region";
-import { loadDiscoverData } from "./sources/discover-source";
+import { discoverData, readDiscover } from "./sources/discover-source";
 import { loadHubHeader } from "./sources/hub-source";
 import { loadRequestsData } from "./sources/requests-source";
-import { selfFetch } from "./sources/self-fetch";
+import { selfFetch, within, type SelfFetch } from "./sources/self-fetch";
 import { loadTitleContext } from "./sources/title-context";
 import { translator } from "./text";
 import type { ViewContext } from "./view-context";
@@ -44,6 +44,9 @@ import { serveMore, toWire } from "./schema/wire";
 
 type Query = Record<string, unknown>;
 
+/** Le temps laissé aux logos des plateformes, une fois les titres là. */
+const LOGOS_MS = 40;
+
 interface TabResult {
   /** Le modèle neutre (`?format=model` : débogage, tests). */
   model: unknown;
@@ -53,15 +56,13 @@ interface TabResult {
 
 const none = (model: unknown): TabResult => ({ model, nodes: [], refreshMs: null });
 
-async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubTab | "search", query: Query, ctx: ViewContext): Promise<TabResult> {
-  const fetch = selfFetch(app, request);
+async function tabModel(fetch: SelfFetch, tab: HubTab | "search", query: Query, ctx: ViewContext): Promise<TabResult> {
   const t = translator(ctx.lang);
   switch (tab) {
     case "discover": {
-      const base = await loadTitleContext(fetch);
-      const data = await loadDiscoverData(fetch, base, ctx, t);
-      const titles = await withChannels(fetch, base, Object.values(data.rails).flat(), ctx, t);
-      const model = discoverPage(data, titles, ctx.platform, t);
+      const [base, read] = await Promise.all([loadTitleContext(fetch), readDiscover(fetch, ctx)]);
+      const titles = await withChannels(fetch, base, Object.values(read.rails).flat(), ctx, t);
+      const model = discoverPage(discoverData(read, base, ctx, t), titles, ctx.platform, t);
       return { model, nodes: discoverNodes(model), refreshMs: 60_000 };
     }
     case "requests": {
@@ -76,11 +77,9 @@ async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubT
     }
     case "catalog": {
       const params = readCatalogParams(query);
-      const [titles, page, providers] = await Promise.all([
-        loadTitleContext(fetch),
-        loadCatalogPage(fetch, params, ctx),
-        fetch.get<{ results: Provider[] }>("/calendar/providers", { region: regionForLanguage(ctx.lang, "FR") }),
-      ]);
+      const logos = fetch.get<{ results: Provider[] }>("/calendar/providers", { region: regionForLanguage(ctx.lang, "FR") });
+      const [titles, page] = await Promise.all([loadTitleContext(fetch), loadCatalogPage(fetch, params, ctx)]);
+      const providers = await within(fetch, logos, LOGOS_MS);
       const lit = await withChannels(fetch, titles, page.items, ctx, t);
       const model = catalogPage(params, { ...page, providers: providers?.results ?? [] }, lit, ctx, t);
       return { model, nodes: catalogNodes(model), refreshMs: null };
@@ -91,7 +90,7 @@ async function tabModel(app: FastifyInstance, request: FastifyRequest, tab: HubT
         loadTitleContext(fetch),
         // `showBlocked=1` : les masqués viennent toujours, le masquage se fait ici (`masked=hide`).
         fetch.get<VigieSearchResponse>("/search", {
-          q: text(query.q).trim(), mode: "full", lang: ctx.lang, showBlocked: "1",
+          q: text(query.q).trim(), mode: fetch.fresh ? "full" : "swift", lang: ctx.lang, showBlocked: "1",
           page: Number.isInteger(page) && page > 1 && page <= 50 ? String(page) : "1",
           exact: query.exact === "1" ? "1" : undefined,
         }),
@@ -124,19 +123,18 @@ export async function hubView(app: FastifyInstance, request: FastifyRequest, ctx
   const q = text(query.q).trim();
   const tab = oneOf(query.tab, HUB_TABS, "discover");
   const shown = q.length >= MIN_SEARCH ? "search" as const : tab;
-  const [header, result] = await Promise.all([
-    loadHubHeader(selfFetch(app, request), ctx),
-    tabModel(app, request, shown, query, ctx),
-  ]);
+  const fetch = selfFetch(app, request);
+  const reading = tabModel(fetch, shown, query, ctx);
+  const [header, result] = await Promise.all([loadHubHeader(fetch, ctx, reading), reading]);
   const head = hubHeader(tab, q, header.counts, header.navLabels, ctx.lang, translator(ctx.lang));
   if (query.format === "model") return { view: "hub", tab: shown, header: head, model: result.model };
-  return toWire(hubDocument(head, shown, viewState(query), result.nodes, result.refreshMs, deepLinkOpen(query)));
+  return toWire(hubDocument(head, shown, viewState(query), result.nodes, fetch.late?.refresh(result.refreshMs) ?? result.refreshMs, deepLinkOpen(query)));
 }
 
 /** La page suivante du Catalogue : `GET /views/hub/more?…&page=n` → `{ items, more }`. */
 export async function hubMore(app: FastifyInstance, request: FastifyRequest, ctx: ViewContext) {
   const query = (request.query ?? {}) as Query;
-  const result = await tabModel(app, request, "catalog", query, ctx);
+  const result = await tabModel(selfFetch(app, request), "catalog", query, ctx);
   const grid = result.nodes.find((n): n is Extract<ViewNode, { kind: "grid" }> => n.kind === "grid");
   return serveMore(grid?.items ?? [], grid?.more ?? null);
 }

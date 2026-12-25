@@ -7,14 +7,19 @@
  * du hub : l'état de chaque titre que le compte a demandé (avancement réel
  * compris), ses marques, ce qui manque aux séries en partie là, et les deux
  * réglages qui changent les gestes (saison 0, titres masqués). Lu une fois
- * par vue, en parallèle ; tout ce qui échoue reste vide.
+ * par vue, en parallèle ; tout ce qui échoue reste vide. Les demandes et les
+ * réglages s'attendent ; ce que disent Sonarr, Radarr et Jellyfin a son temps
+ * compté : une vue ne se bloque pas derrière un service qui traîne.
  */
 
 import type { LocalRequestsResponse, SeerrSearchResult } from "../../../src/api/types";
 import type { ProgressItem, SeriesGaps } from "../../../src/api/types-releases";
 import { toMarks, type MarkEntry, type TitleMarks } from "../../../src/hub/marks-merge";
 import { mergeStatus, stateFromMedia, stateFromRequest, strongest, type TitleStatus } from "../../../src/utils/title-state";
-import type { SelfFetch } from "./self-fetch";
+import { within, type SelfFetch } from "./self-fetch";
+
+/** Le temps laissé, les demandes lues, à ce qui n'est pas essentiel. */
+const ASIDE_MS = 150;
 
 export interface TitleContext {
   statusOf(item: Pick<SeerrSearchResult, "id" | "mediaType" | "mediaInfo">): TitleStatus | null;
@@ -58,13 +63,18 @@ export function buildTitleContext(
 }
 
 export async function loadTitleContext(fetch: SelfFetch): Promise<TitleContext> {
-  const [requests, progress, marks, gaps, config] = await Promise.all([
-    fetch.get<LocalRequestsResponse>("/requests", { page: "1", limit: "100" }),
+  const aside = [
     fetch.get<{ items: ProgressItem[] }>("/requests/progress"),
     // Après un geste de l'app, la bibliothèque du compte se relit chez Jellyfin (`/marks?fresh=1`).
     fetch.get<{ items: MarkEntry[] }>("/marks", fetch.fresh ? { fresh: "1" } : undefined),
     fetch.get<{ items: Record<string, SeriesGaps> }>("/series/gaps"),
+  ] as const;
+  const [requests, config] = await Promise.all([
+    fetch.get<LocalRequestsResponse>("/requests", { page: "1", limit: "100" }),
     fetch.get<{ maskedRequests?: boolean; specialSeasons?: boolean; isAdmin?: boolean }>("/config"),
+  ]);
+  const [progress, marks, gaps] = await Promise.all([
+    within(fetch, aside[0], ASIDE_MS), within(fetch, aside[1], ASIDE_MS), within(fetch, aside[2], ASIDE_MS),
   ]);
   return buildTitleContext(requests, progress?.items ?? [], marks?.items ?? [], gaps?.items ?? {}, config);
 }
