@@ -72,7 +72,8 @@ test("« Découvrir » part avec ses rangées, sans attendre un calendrier ni un
 
 test("une rangée en retard ne retient pas la première", async () => {
   const { app } = await bench({ "keywords=": 900 });
-  const { took, doc } = await view(app, "hub?lang=fr&client=desktop");
+  // Un autre fuseau, donc une autre vue : ses relectures se comptent à part.
+  const { took, doc } = await view(app, "hub?lang=fr&client=desktop&tz=Europe/Rome");
   assert.ok(took < 600, `la vue a mis ${Math.round(took)} ms`);
   assert.equal(doc.refreshMs, 2_000);
   await app.close();
