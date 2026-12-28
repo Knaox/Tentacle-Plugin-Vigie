@@ -16772,7 +16772,7 @@ function buildTitleContext(requests, progress2, marks, gaps, config) {
     marksOf: (key) => marksByKey.get(key) ?? (marks === null ? void 0 : null),
     hasFreeSeasons: (tmdbId) => {
       const seasons = asked.get(tmdbId);
-      return seasons !== null && (gaps[String(tmdbId)]?.missing ?? []).some((n) => !seasons?.has(n));
+      return requests !== null && seasons !== null && (gaps[String(tmdbId)]?.missing ?? []).some((n) => !seasons?.has(n));
     },
     gapsOf: (tmdbId) => gaps[String(tmdbId)] ?? null,
     maskedAllowed: config?.maskedRequests === true,

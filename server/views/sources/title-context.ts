@@ -66,7 +66,8 @@ export function buildTitleContext(
     marksOf: (key) => marksByKey.get(key) ?? (marks === null ? undefined : null),
     hasFreeSeasons: (tmdbId) => {
       const seasons = asked.get(tmdbId);
-      return seasons !== null && (gaps[String(tmdbId)]?.missing ?? []).some((n) => !seasons?.has(n));
+      // Notre file n'a pas répondu : une saison demandée y passerait pour libre.
+      return requests !== null && seasons !== null && (gaps[String(tmdbId)]?.missing ?? []).some((n) => !seasons?.has(n));
     },
     gapsOf: (tmdbId) => gaps[String(tmdbId)] ?? null,
     maskedAllowed: config?.maskedRequests === true,

@@ -143,3 +143,16 @@ test("la saison ouverte part avec la fiche, pas après elle", async () => {
   assert.ok(took < 900, `la fiche a mis ${Math.round(took)} ms`);
   await app.close();
 });
+
+test("des marques en retard ne disent pas « pas aimé » : elles viennent à la relecture", async () => {
+  const slow: Slow = { "/marks": 700 };
+  const { app } = await bench(slow);
+  const toggles = async () => {
+    const { doc } = await view(app, "title?title=movie:5&lang=fr&client=desktop&format=model");
+    return (doc.model.header.actions as { id: string; pressed?: boolean }[]).filter((a) => a.id === "watchlist" || a.id === "like").map((a) => a.pressed);
+  };
+  assert.deepEqual(await toggles(), [undefined, undefined]);
+  delete slow["/marks"];
+  assert.deepEqual(await toggles(), [false, false]);
+  await app.close();
+});
