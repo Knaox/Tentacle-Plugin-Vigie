@@ -67,8 +67,9 @@ async function missingSeasons(fetch: ReturnType<typeof selfFetch>, tmdbId: numbe
     loadTitleContext(fetch),
     fetch.get<{ profiles: SeerProfile[] }>("/profiles"),
   ]);
-  if (!detail || restricted) return null;
-  const pick = seasonPick(detail, lookup?.seasons ?? [], titles.specialSeasons, profiles?.profiles ?? [], false, ctx.platform, t);
+  // Sans notre file, une saison déjà demandée passerait pour manquante.
+  if (!detail || restricted || !lookup) return null;
+  const pick = seasonPick(detail, lookup.seasons, titles.specialSeasons, profiles?.profiles ?? [], false, ctx.platform, t);
   // Des saisons déjà là, ou demandées : seulement alors les autres MANQUENT (une série absente a sa fiche à elle).
   const free = pick.seasons.filter((season) => season.free);
   if (free.length === 0 || free.length === pick.seasons.length) return null;

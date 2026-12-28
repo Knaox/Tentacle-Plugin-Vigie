@@ -55,7 +55,7 @@ export function personPage(
         { value: "tv", label: t("filterSeries"), selected: filter === "tv" },
       ] },
       cards: shown.map((item) => posterCard({
-        item, status: titles.statusOf(item), marks: titles.marksOf(`${item.mediaType}:${item.id}`),
+        item, status: titles.statusOf(item), marks: titles.marksOf(`${item.mediaType}:${item.id}`), freeSeasons: titles.hasFreeSeasons(item.id),
         caption: channelCaption(titles, item), maskedAllowed: titles.maskedAllowed, quickRequest: true,
       }, platform, t)),
     },

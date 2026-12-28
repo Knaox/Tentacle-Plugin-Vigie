@@ -9319,7 +9319,7 @@ function buildMarks(library, likes, ratings, pending2 = []) {
 var TTL_MS = 6e4;
 async function fetchLibrary(db, userId) {
   const creds = await jellyfinCredentials(db);
-  if (!creds) return [];
+  if (!creds) throw new Error("Jellyfin n'est pas r\xE9gl\xE9");
   const params = new URLSearchParams({
     Recursive: "true",
     IncludeItemTypes: "Movie,Series",
@@ -9345,7 +9345,8 @@ async function readRows(db, sql, userId) {
 }
 async function userMarks(db, userId) {
   const [library, likes, ratings, pending2] = await Promise.all([
-    cached(`vigie:marks:${userId}`, TTL_MS, () => fetchLibrary(db, userId).catch(() => [])),
+    // Un échec ne se garde pas : il se serait lu « rien d'aimé, rien dans la liste » pendant une minute.
+    cached(`vigie:marks:${userId}`, TTL_MS, () => fetchLibrary(db, userId)).catch(() => null),
     readRows(
       db,
       "SELECT mediaType, tmdbId FROM user_likes WHERE jellyfinUserId = ?",
@@ -9366,8 +9367,9 @@ async function userMarks(db, userId) {
   ]);
   const num5 = (v) => Number(v);
   return {
+    ...library === null ? { partial: true } : {},
     items: buildMarks(
-      library,
+      library ?? [],
       likes.map((l) => ({ mediaType: l.mediaType, tmdbId: num5(l.tmdbId) })),
       ratings.map((r) => ({ mediaType: r.mediaType, tmdbId: num5(r.tmdbId), score: num5(r.score) })),
       pending2.map((p) => ({ mediaType: p.mediaType, tmdbId: num5(p.tmdbId) }))
@@ -10837,7 +10839,7 @@ var LABELS = {
     masked: "Masqu\xE9",
     request: "Demander",
     seasons: "Choisir les saisons",
-    moreSeasons: "Demander d'autres saisons",
+    moreSeasons: "Voir les saisons",
     page: "Voir dans le catalogue"
   },
   en: {
@@ -10847,7 +10849,7 @@ var LABELS = {
     masked: "Hidden",
     request: "Request",
     seasons: "Choose seasons",
-    moreSeasons: "Request more seasons",
+    moreSeasons: "See the seasons",
     page: "View in catalog"
   }
 };
@@ -15184,9 +15186,10 @@ function markActions(title, marks, inLibrary2, t) {
   const host = (id, act, label, pressed) => ({ kind: "host", id, label, style: "plain", host: { type: "title", act, title }, ...pressed !== void 0 ? { pressed } : {} });
   const listed = inLibrary2 ? marks?.watchlist === true : marks?.pending === true;
   const liked = marks?.liked === true;
+  const state2 = (on) => marks === void 0 ? void 0 : on;
   return [
-    host("watchlist", "watchlist", t(watchlistKey(inLibrary2, listed)), listed),
-    host("like", "like", t(likeKey(inLibrary2, liked)), liked),
+    host("watchlist", "watchlist", t(watchlistKey(inLibrary2, listed)), state2(listed)),
+    host("like", "like", t(likeKey(inLibrary2, liked)), state2(liked)),
     host("rate", "rate", t("gestureRateTitle"))
   ];
 }
@@ -15198,8 +15201,8 @@ function posterCard(input, platform, t) {
   const inLibrary2 = marks?.library === true || here;
   const masked = isMaskedItem(item);
   const openable = !masked || input.maskedAllowed;
-  const requestable = input.quickRequest && marks?.library !== true && openable && (title.mediaType === "movie" ? status === null : status?.state !== "available");
-  const incomplete = input.quickRequest && marks?.library === true && title.mediaType === "tv" && status !== null && status.state !== "available" && openable;
+  const requestable = input.quickRequest && marks?.library !== true && openable && (title.mediaType === "movie" ? status === null : status?.state === "partial" ? input.freeSeasons === true : status?.state !== "available");
+  const incomplete = input.quickRequest && marks?.library === true && title.mediaType === "tv" && status !== null && status.state !== "available" && openable && input.freeSeasons === true;
   let primary = null;
   if (requestable) primary = title.mediaType === "tv" ? chooseSeasonsAction(item, t("chooseSeasons")) : requestMovieAction(item, t);
   else if (inLibrary2) primary = { kind: "host", id: "watch", label: t("watch"), style: "primary", host: { type: "title", act: "play", title } };
@@ -15217,7 +15220,7 @@ function posterCard(input, platform, t) {
     imageUrl: tmdbImage(item.posterPath, "w342"),
     backdropUrl: tmdbImage(item.backdropPath, "w780"),
     state: stateBadge(status, platform, t),
-    marks: markWords(marks, here, t),
+    marks: markWords(marks ?? null, here, t),
     rating: score2 !== null ? { value: score2, mine: true } : vote > 0 ? { value: Math.round(vote * 10) / 10, mine: false } : null,
     // Le canal se tait quand l'état dit déjà « là » ; ce qui manque, jamais.
     caption: input.caption?.kind === "gap" ? input.caption.text : null,
@@ -15627,6 +15630,7 @@ function catalogPage(params, data, titles2, ctx, t) {
         item,
         status: titles2.statusOf(item),
         marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
+        freeSeasons: titles2.hasFreeSeasons(item.id),
         caption: channelCaption(titles2, item),
         maskedAllowed: titles2.maskedAllowed,
         quickRequest: true
@@ -15691,6 +15695,7 @@ function discoverPage(data, titles2, platform, t) {
     item,
     status: titles2.statusOf(item),
     marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
+    freeSeasons: titles2.hasFreeSeasons(item.id),
     caption: channelCaption(titles2, item),
     maskedAllowed: titles2.maskedAllowed,
     quickRequest: true
@@ -16421,6 +16426,7 @@ function searchPage(raw, hideMasked, titles2, platform, t) {
     item,
     status: titles2.statusOf(item),
     marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
+    freeSeasons: titles2.hasFreeSeasons(item.id),
     caption: channelCaption(titles2, item),
     maskedAllowed: titles2.maskedAllowed,
     quickRequest: quick
@@ -16745,20 +16751,29 @@ function selfFetch(app, origin, late = new Late(viewKey(origin))) {
 // server/views/sources/title-context.ts
 var ASIDE_MS = 150;
 function emptyTitleContext() {
-  return { statusOf: (item) => stateFromMedia(item.mediaInfo), marksOf: () => null, gapsOf: () => null, maskedAllowed: false, specialSeasons: false, isAdmin: false };
+  return { statusOf: (item) => stateFromMedia(item.mediaInfo), marksOf: () => null, gapsOf: () => null, hasFreeSeasons: () => false, maskedAllowed: false, specialSeasons: false, isAdmin: false };
 }
 function buildTitleContext(requests, progress2, marks, gaps, config) {
   const live = new Map(progress2.map((p) => [p.id, p]));
   const mine = /* @__PURE__ */ new Map();
+  const asked = /* @__PURE__ */ new Map();
   for (const request of requests?.results ?? []) {
     const key = `${request.mediaType}:${request.tmdbId}`;
     const status = stateFromRequest(request, live.get(request.id));
     mine.set(key, strongest(mine.get(key) ?? null, status));
+    if (request.mediaType === "tv" && status !== null) {
+      const before = asked.get(request.tmdbId);
+      asked.set(request.tmdbId, before === null || request.seasons === null ? null : /* @__PURE__ */ new Set([...before ?? [], ...request.seasons.map(Number)]));
+    }
   }
-  const marksByKey = new Map(marks.map(([type, id, bits, score2]) => [`${type}:${id}`, toMarks(bits, score2)]));
+  const marksByKey = new Map((marks ?? []).map(([type, id, bits, score2]) => [`${type}:${id}`, toMarks(bits, score2)]));
   return {
     statusOf: (item) => mergeStatus(stateFromMedia(item.mediaInfo), mine.get(`${item.mediaType}:${item.id}`)),
-    marksOf: (key) => marksByKey.get(key) ?? null,
+    marksOf: (key) => marksByKey.get(key) ?? (marks === null ? void 0 : null),
+    hasFreeSeasons: (tmdbId) => {
+      const seasons = asked.get(tmdbId);
+      return seasons !== null && (gaps[String(tmdbId)]?.missing ?? []).some((n) => !seasons?.has(n));
+    },
     gapsOf: (tmdbId) => gaps[String(tmdbId)] ?? null,
     maskedAllowed: config?.maskedRequests === true,
     specialSeasons: config?.specialSeasons === true,
@@ -16781,7 +16796,7 @@ async function loadTitleContext(fetch2) {
     within(fetch2, aside[1], ASIDE_MS),
     within(fetch2, aside[2], ASIDE_MS)
   ]);
-  return buildTitleContext(requests, progress2?.items ?? [], marks?.items ?? [], gaps?.items ?? {}, config);
+  return buildTitleContext(requests, progress2?.items ?? [], marks && !marks.partial ? marks.items : null, gaps?.items ?? {}, config);
 }
 
 // server/views/models/discover-strips.ts
@@ -18036,6 +18051,7 @@ function personPage(detail, credits, filter, titles2, platform, t) {
         item,
         status: titles2.statusOf(item),
         marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
+        freeSeasons: titles2.hasFreeSeasons(item.id),
         caption: channelCaption(titles2, item),
         maskedAllowed: titles2.maskedAllowed,
         quickRequest: true
@@ -18562,6 +18578,7 @@ function titleBody(input, titles2, ctx, t) {
     item,
     status: titles2.statusOf(item),
     marks: titles2.marksOf(`${item.mediaType}:${item.id}`),
+    freeSeasons: titles2.hasFreeSeasons(item.id),
     caption: channelCaption(titles2, item),
     maskedAllowed: titles2.maskedAllowed,
     quickRequest: true
@@ -18679,7 +18696,7 @@ function titleHeader(input, ctx, t) {
   if (input.hasTrailer) actions.push({ kind: "host", id: "trailer", label: t("watchTrailer"), style: "secondary", host: { type: "title", act: "trailer", title } });
   const inLibrary2 = input.marks?.library === true || isInLibraryStatus(mediaStatus);
   const noted = input.marks?.score != null;
-  actions.push(...markActions(title, input.marks ?? null, inLibrary2, t).map((a) => a.id === "rate" && noted ? { ...a, pressed: true } : a));
+  actions.push(...markActions(title, input.marks, inLibrary2, t).map((a) => a.id === "rate" && noted ? { ...a, pressed: true } : a));
   const movieFree = !!movie && !closed && (mediaStatus < 2 || mediaStatus === 6 || mediaStatus === 7) && !hasActiveRequest(detail.mediaInfo) && status === null;
   const usable = profilesFor(input.profiles, "movie");
   const obtainable = verdict?.obtainable !== false;
@@ -18879,7 +18896,8 @@ async function titleView(app, request, ctx) {
       verdict,
       profiles: profiles?.profiles ?? [],
       maskedAllowed: titles2.maskedAllowed,
-      freeSeasons: pick ? pick.seasons.filter((s) => s.free).length : 0,
+      // Notre file n'a pas répondu : une saison demandée y passerait pour libre. Rien ne s'offre dans le doute.
+      freeSeasons: pick && lookup ? pick.seasons.filter((s) => s.free).length : 0,
       // La bande-annonce, l'hôte la cherche lui-même (catalogue du serveur, TMDB) : le geste est toujours offert.
       hasTrailer: true,
       marks: titles2.marksOf(`${title.mediaType}:${title.tmdbId}`)
@@ -19062,8 +19080,8 @@ async function missingSeasons(fetch2, tmdbId, ctx) {
     loadTitleContext(fetch2),
     fetch2.get("/profiles")
   ]);
-  if (!detail || restricted) return null;
-  const pick = seasonPick(detail, lookup?.seasons ?? [], titles2.specialSeasons, profiles?.profiles ?? [], false, ctx.platform, t);
+  if (!detail || restricted || !lookup) return null;
+  const pick = seasonPick(detail, lookup.seasons, titles2.specialSeasons, profiles?.profiles ?? [], false, ctx.platform, t);
   const free = pick.seasons.filter((season) => season.free);
   if (free.length === 0 || free.length === pick.seasons.length) return null;
   const posterOf = new Map((detail.seasons ?? []).map((s) => [s.seasonNumber, s.posterPath]));
@@ -19119,7 +19137,7 @@ var plugin_default = {
   id: "seer",
   name: "Vigie \u2014 Jellyseerr (unofficial)",
   description: "Demandez films et s\xE9ries, suivez leur arriv\xE9e et voyez les prochaines sorties. Se connecte \xE0 votre instance Jellyseerr / Overseerr \u2014 projet ind\xE9pendant, sans affiliation avec Jellyseerr ni Overseerr.",
-  version: "1.34.0",
+  version: "1.34.1",
   author: "Knaox",
   entry: "dist/plugin-seer.iife.js",
   server: "server/index.mjs",

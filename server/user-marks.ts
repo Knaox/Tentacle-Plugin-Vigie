@@ -44,6 +44,8 @@ export type MarkEntry = ["movie" | "tv", number, number, number];
 
 export interface UserMarksResponse {
   items: MarkEntry[];
+  /** Jellyfin n'a pas répondu : ce qu'il sait (Ma liste, favori, « vu ») MANQUE ici. Absent d'une marque ne veut alors pas dire non. */
+  partial?: true;
 }
 
 export interface LibraryItem {
@@ -123,7 +125,7 @@ const TTL_MS = 60_000;
 
 async function fetchLibrary(db: VigieDb, userId: string): Promise<LibraryItem[]> {
   const creds = await jellyfinCredentials(db);
-  if (!creds) return [];
+  if (!creds) throw new Error("Jellyfin n'est pas réglé");
   // Champs minimaux : ni images, ni synopsis — seulement l'identité TMDB et l'état.
   const params = new URLSearchParams({
     Recursive: "true",
@@ -160,7 +162,8 @@ async function readRows<T>(db: VigieDb, sql: string, userId: string): Promise<T[
  */
 export async function userMarks(db: VigieDb, userId: string): Promise<UserMarksResponse> {
   const [library, likes, ratings, pending] = await Promise.all([
-    cached(`vigie:marks:${userId}`, TTL_MS, () => fetchLibrary(db, userId).catch(() => [] as LibraryItem[])),
+    // Un échec ne se garde pas : il se serait lu « rien d'aimé, rien dans la liste » pendant une minute.
+    cached(`vigie:marks:${userId}`, TTL_MS, () => fetchLibrary(db, userId)).catch(() => null),
     readRows<{ mediaType: string; tmdbId: number }>(
       db, "SELECT mediaType, tmdbId FROM user_likes WHERE jellyfinUserId = ?", userId,
     ),
@@ -178,8 +181,9 @@ export async function userMarks(db: VigieDb, userId: string): Promise<UserMarksR
   // MySQL rend parfois les entiers en BigInt : on les ramène à des nombres.
   const num = (v: unknown) => Number(v);
   return {
+    ...(library === null ? { partial: true as const } : {}),
     items: buildMarks(
-      library,
+      library ?? [],
       likes.map((l) => ({ mediaType: l.mediaType, tmdbId: num(l.tmdbId) })),
       ratings.map((r) => ({ mediaType: r.mediaType, tmdbId: num(r.tmdbId), score: num(r.score) })),
       pending.map((p) => ({ mediaType: p.mediaType, tmdbId: num(p.tmdbId) })),

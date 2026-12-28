@@ -104,7 +104,8 @@ test("M-16 : Ma liste, J'aime, Noter sur la fiche — « à son arrivée » pour
   assert.equal(like.label, t("gestureRemoveFavoriteOnArrival"));
   assert.equal(like.pressed, true);
   assert.equal(rate.pressed, undefined);
-  // Sans marques lues (Tentacle muet) : les gestes restent, éteints.
-  const none = header();
-  assert.deepEqual(none.actions.slice(-3).map((a) => [a.id, a.pressed]), [["watchlist", false], ["like", false], ["rate", undefined]]);
+  // Rien de posé : éteints. Marques pas lues (Tentacle ou Jellyfin muets) : les gestes restent, sans dire « non ».
+  const last = (h: ReturnType<typeof header>) => h.actions.slice(-3).map((a) => [a.id, a.pressed]);
+  assert.deepEqual(last(header({ marks: null })), [["watchlist", false], ["like", false], ["rate", undefined]]);
+  assert.deepEqual(last(header()), [["watchlist", undefined], ["like", undefined], ["rate", undefined]]);
 });

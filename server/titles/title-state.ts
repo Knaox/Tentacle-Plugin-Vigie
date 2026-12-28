@@ -54,12 +54,12 @@ const KEY = /^(movie|tv):([1-9]\d{0,9})$/;
 const LABELS = {
   fr: {
     requested: "Demandé", partial: "En partie", available: "Disponible", masked: "Masqué",
-    request: "Demander", seasons: "Choisir les saisons", moreSeasons: "Demander d'autres saisons",
+    request: "Demander", seasons: "Choisir les saisons", moreSeasons: "Voir les saisons",
     page: "Voir dans le catalogue",
   },
   en: {
     requested: "Requested", partial: "Partly here", available: "Available", masked: "Hidden",
-    request: "Request", seasons: "Choose seasons", moreSeasons: "Request more seasons",
+    request: "Request", seasons: "Choose seasons", moreSeasons: "See the seasons",
     page: "View in catalog",
   },
 };
@@ -143,7 +143,8 @@ export function titleStateFor(
     // Un film se demande une fois : déjà demandé, en route ou là, il n'y a plus rien à faire.
     if (rights.movies && (badge === null || masked)) request = { mode: "direct", label: l.request };
   } else if (rights.tv && status !== MEDIA_STATUS.AVAILABLE) {
-    // Une série tant qu'elle n'est pas entièrement là : ses saisons libres, dans le hub.
+    // Une série tant qu'elle n'est pas entièrement là : ses saisons, dans le hub. Déjà demandée ou là en partie, on ne sait
+    // pas ICI s'il en reste une à demander : le geste y mène sans le promettre.
     request = { mode: "open", label: badge === null || masked ? l.seasons : l.moreSeasons, href: seasonsHref(tmdbId) };
   }
   return { badge, request };

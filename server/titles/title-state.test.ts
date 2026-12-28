@@ -56,7 +56,7 @@ test("une série ouvre ses saisons libres dans le hub, tant qu'elle n'est pas en
   assert.deepEqual(titleStateFor("tv", 1399, undefined, ALL, "fr").request, {
     mode: "open", label: "Choisir les saisons", href: "/discover?request=tv:1399",
   });
-  assert.equal(titleStateFor("tv", 1399, 4, ALL, "en").request?.label, "Request more seasons");
+  assert.equal(titleStateFor("tv", 1399, 4, ALL, "en").request?.label, "See the seasons");
   assert.equal(titleStateFor("tv", 1399, 5, ALL, "fr").request, null);
   assert.equal(titleStateFor("tv", 1399, 6, ALL, "fr").request, null);
   assert.equal(seasonsHref(1399), "/discover?request=tv:1399");

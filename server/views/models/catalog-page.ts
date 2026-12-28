@@ -96,7 +96,7 @@ export function catalogPage(params: CatalogParams, data: CatalogData, titles: Ti
     cards: data.items.filter((i) => i.mediaType === "movie" || i.mediaType === "tv" || i.mediaType === undefined).map((raw) => {
       // Une page de découverte ne dit pas toujours le type de ses titres : celui de la source.
       const item = raw.mediaType ? raw : { ...raw, mediaType: type === "movies" ? "movie" as const : "tv" as const };
-      return posterCard({ item, status: titles.statusOf(item), marks: titles.marksOf(`${item.mediaType}:${item.id}`),
+      return posterCard({ item, status: titles.statusOf(item), marks: titles.marksOf(`${item.mediaType}:${item.id}`), freeSeasons: titles.hasFreeSeasons(item.id),
         caption: channelCaption(titles, item), maskedAllowed: titles.maskedAllowed, quickRequest: true }, ctx.platform, t);
     }),
     total: data.total,

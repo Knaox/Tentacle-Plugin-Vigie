@@ -26,7 +26,10 @@ import { stateBadge } from "./state-badge";
 export interface PosterInput {
   item: SeerrSearchResult;
   status: TitleStatus | null;
-  marks: TitleMarks | null;
+  /** `undefined` : pas pu les lire ; les bascules ne disent alors aucun état. */
+  marks: TitleMarks | null | undefined;
+  /** Une série là en partie : reste-t-il des saisons que personne n'a demandées ? */
+  freeSeasons?: boolean;
   /** La ligne sous l'affiche : le canal (« Au cinéma »), ou ce qui manque (« Il manque 2 saisons »). */
   caption: { kind: "channel" | "gap"; text: string } | null;
   /** L'administrateur laisse demander les titres masqués. */
@@ -122,14 +125,16 @@ function likeKey(inLibrary: boolean, liked: boolean): string {
  * note, par sa clé TMDB). Les bascules disent leur état (`PosterHover` : signet plein si listé ou mis de
  * côté, cœur plein si aimé) ; l'étoile est pleine quand le compte a noté (la carte de la fiche, M-16).
  */
-export function markActions(title: TitleRef, marks: TitleMarks | null, inLibrary: boolean, t: Translate): ActionModel[] {
+export function markActions(title: TitleRef, marks: TitleMarks | null | undefined, inLibrary: boolean, t: Translate): ActionModel[] {
   const host = (id: string, act: "watchlist" | "like" | "rate", label: string, pressed?: boolean): ActionModel =>
     ({ kind: "host", id, label, style: "plain", host: { type: "title", act, title }, ...(pressed !== undefined ? { pressed } : {}) });
   const listed = inLibrary ? marks?.watchlist === true : marks?.pending === true;
   const liked = marks?.liked === true;
+  // Pas lues : la bascule ne dit pas « non ». L'app la montre sans état, et lit le vrai au moment du geste.
+  const state = (on: boolean) => (marks === undefined ? undefined : on);
   return [
-    host("watchlist", "watchlist", t(watchlistKey(inLibrary, listed)), listed),
-    host("like", "like", t(likeKey(inLibrary, liked)), liked),
+    host("watchlist", "watchlist", t(watchlistKey(inLibrary, listed)), state(listed)),
+    host("like", "like", t(likeKey(inLibrary, liked)), state(liked)),
     host("rate", "rate", t("gestureRateTitle")),
   ];
 }
@@ -143,9 +148,11 @@ export function posterCard(input: PosterInput, platform: ViewPlatform, t: Transl
   const masked = isMaskedItem(item);
   const openable = !masked || input.maskedAllowed;
   const requestable = input.quickRequest && marks?.library !== true && openable
-    && (title.mediaType === "movie" ? status === null : status?.state !== "available");
+    && (title.mediaType === "movie" ? status === null
+      // Là en partie : seulement s'il reste une saison que personne n'a demandée.
+      : status?.state === "partial" ? input.freeSeasons === true : status?.state !== "available");
   const incomplete = input.quickRequest && marks?.library === true && title.mediaType === "tv"
-    && status !== null && status.state !== "available" && openable;
+    && status !== null && status.state !== "available" && openable && input.freeSeasons === true;
 
   let primary: ActionModel | null = null;
   if (requestable) primary = title.mediaType === "tv" ? chooseSeasonsAction(item, t("chooseSeasons")) : requestMovieAction(item, t);
@@ -166,7 +173,7 @@ export function posterCard(input: PosterInput, platform: ViewPlatform, t: Transl
     imageUrl: tmdbImage(item.posterPath, "w342"),
     backdropUrl: tmdbImage(item.backdropPath, "w780"),
     state: stateBadge(status, platform, t),
-    marks: markWords(marks, here, t),
+    marks: markWords(marks ?? null, here, t),
     rating: score !== null ? { value: score, mine: true } : vote > 0 ? { value: Math.round(vote * 10) / 10, mine: false } : null,
     // Le canal se tait quand l'état dit déjà « là » ; ce qui manque, jamais.
     caption: input.caption?.kind === "gap" ? input.caption.text : null,

@@ -23,7 +23,7 @@ test("un film libre se demande d'un geste, avec les mots du hub", () => {
 
 test("une série ouvre ses saisons ; une série en partie là en propose d'autres", () => {
   assert.equal(posterCard(input({ item: series }), "web", t).primary?.id, "seasons");
-  const partial = posterCard(input({ item: series, status: { state: "partial", percent: null }, marks: toMarks(1, 0) }), "web", t);
+  const partial = posterCard(input({ item: series, status: { state: "partial", percent: null }, marks: toMarks(1, 0), freeSeasons: true }), "web", t);
   assert.equal(partial.primary?.id, "watch");
   assert.equal(partial.actions[0].label, t("requestMoreSeasons"));
 });
@@ -40,4 +40,18 @@ test("les marques : rien deux fois, la note perso d'abord", () => {
   assert.deepEqual(card.rating, { value: 7, mine: true });
   assert.equal(card.caption, null);
   assert.equal(card.actions.find((a) => a.id === "watchlist")?.label, t("gestureAddToWatchlist"));
+});
+
+test("une série en partie là dont tout est déjà demandé n'en propose pas d'autres", () => {
+  const card = posterCard(input({ item: series, status: { state: "partial", percent: null }, marks: toMarks(1, 0), freeSeasons: false }), "web", t);
+  assert.equal(card.actions.some((a) => a.id === "seasons"), false);
+  // Pas (encore) reconnue dans la bibliothèque : l'affiche mène à ce qui est là, pas à un choix vide.
+  const unknown = posterCard(input({ item: series, status: { state: "partial", percent: null }, marks: null, freeSeasons: false }), "web", t);
+  assert.equal(unknown.primary?.id, "watch");
+});
+
+test("des marques qu'on n'a pas pu lire ne disent pas « pas aimé »", () => {
+  const pressed = (marks: PosterInput["marks"]) => posterCard(input({ marks }), "web", t).actions.filter((a) => a.id !== "rate").map((a) => a.pressed);
+  assert.deepEqual(pressed(undefined), [undefined, undefined]);
+  assert.deepEqual(pressed(null), [false, false]);
 });

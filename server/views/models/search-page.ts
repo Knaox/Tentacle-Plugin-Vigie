@@ -70,7 +70,7 @@ export function searchPage(raw: VigieSearchResponse, hideMasked: boolean, titles
   const maskedCount = countMasked(raw);
   const data = hideMasked ? withoutMasked(raw) : raw;
   const card = (quick: boolean) => (item: VigieSearchResponse["movies"][number]) => posterCard({
-    item, status: titles.statusOf(item), marks: titles.marksOf(`${item.mediaType}:${item.id}`),
+    item, status: titles.statusOf(item), marks: titles.marksOf(`${item.mediaType}:${item.id}`), freeSeasons: titles.hasFreeSeasons(item.id),
     caption: channelCaption(titles, item), maskedAllowed: titles.maskedAllowed, quickRequest: quick,
   }, platform, t);
 

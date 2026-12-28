@@ -78,7 +78,7 @@ export interface HeaderInput {
   freeSeasons: number;
   hasTrailer: boolean;
   /** Les marques du compte sur ce titre (`/marks`) : l'état des bascules Ma liste, J'aime, Noter. */
-  marks?: TitleMarks | null;
+  marks?: TitleMarks | null | undefined;
 }
 
 export function titleHeader(input: HeaderInput, ctx: ViewContext, t: Translate): TitleHeaderModel {
@@ -107,7 +107,7 @@ export function titleHeader(input: HeaderInput, ctx: ViewContext, t: Translate):
   // Ma liste, J'aime, Noter : les gestes des cartes, sur la fiche aussi (M-16) — l'étoile pleine si le compte a noté.
   const inLibrary = input.marks?.library === true || isInLibraryStatus(mediaStatus);
   const noted = input.marks?.score != null;
-  actions.push(...markActions(title, input.marks ?? null, inLibrary, t).map((a) => a.id === "rate" && noted ? { ...a, pressed: true } : a));
+  actions.push(...markActions(title, input.marks, inLibrary, t).map((a) => a.id === "rate" && noted ? { ...a, pressed: true } : a));
   // Un film déjà pris ne se redemande pas ; supprimé (statut 7) ou masqué permis, si.
   const movieFree = !!movie && !closed && (mediaStatus < 2 || mediaStatus === 6 || mediaStatus === 7)
     && !hasActiveRequest(detail.mediaInfo) && status === null;

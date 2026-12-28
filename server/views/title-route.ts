@@ -102,7 +102,8 @@ export async function titleView(app: FastifyInstance, request: FastifyRequest, c
   const model = {
       header: titleHeader({
         title, detail, status, verdict, profiles: profiles?.profiles ?? [], maskedAllowed: titles.maskedAllowed,
-        freeSeasons: pick ? pick.seasons.filter((s) => s.free).length : 0,
+        // Notre file n'a pas répondu : une saison demandée y passerait pour libre. Rien ne s'offre dans le doute.
+        freeSeasons: pick && lookup ? pick.seasons.filter((s) => s.free).length : 0,
         // La bande-annonce, l'hôte la cherche lui-même (catalogue du serveur, TMDB) : le geste est toujours offert.
         hasTrailer: true,
         marks: titles.marksOf(`${title.mediaType}:${title.tmdbId}`),

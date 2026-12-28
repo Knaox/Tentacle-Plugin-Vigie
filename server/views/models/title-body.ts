@@ -66,7 +66,7 @@ export function titleBody(input: BodyInput, titles: TitleContext, ctx: ViewConte
   const tv = mediaType === "tv" ? (detail as SeerrTvDetail) : null;
   const movie = mediaType === "movie" ? (detail as SeerrMovieDetail) : null;
   const card = (item: SeerrSearchResult) => posterCard({ item, status: titles.statusOf(item),
-    marks: titles.marksOf(`${item.mediaType}:${item.id}`), caption: channelCaption(titles, item), maskedAllowed: titles.maskedAllowed, quickRequest: true }, ctx.platform, t);
+    marks: titles.marksOf(`${item.mediaType}:${item.id}`), freeSeasons: titles.hasFreeSeasons(item.id), caption: channelCaption(titles, item), maskedAllowed: titles.maskedAllowed, quickRequest: true }, ctx.platform, t);
 
   const next = tv?.nextEpisodeToAir;
   const nextDay = next?.airDate ?? null;
