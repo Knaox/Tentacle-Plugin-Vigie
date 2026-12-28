@@ -19,6 +19,14 @@ auto-bumpé par le message du commit (`feat`→mineure, `fix`→patch, `!`→maj
 
 ---
 
+## [1.34.2]
+### FR
+- **« Demander d'autres saisons » ne s'affiche que s'il en reste à demander** : une saison déjà demandée n'est plus proposée une seconde fois
+- **Ma liste et J'aime ne se disent plus éteints quand Vigie n'a pas encore la réponse** : leur état arrive juste après, au lieu d'un faux « non »
+### EN
+- **"Request more seasons" only shows when some are left to request**: a season already requested is no longer offered a second time
+- **My List and Like no longer look off while Vigie is still waiting for the answer**: their state arrives right after, instead of a wrong "no"
+
 ## [1.34.1]
 ### FR
 - **Des pages qui s'ouvrent bien plus vite** : Découvrir et la fiche d'un titre arrivent avec l'essentiel, le reste se complète juste après, sans déplacer ce que vous regardez
